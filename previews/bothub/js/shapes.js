@@ -19,7 +19,7 @@ export function torus(t = 0.3, seg = 32, arc = Math.PI * 2) { return C('t' + t +
 export function capsule(seg = 16) { return C('cp' + seg, () => new THREE.CapsuleGeometry(0.5, 1, 6, seg)); }
 export function tube(pts, r, seg = 32, rs = 10) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))), seg, r, rs, false); }
 export function leaf() { return C('leaf', () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.45, 0.25, 0.45, 0.75, 0, 1.1); s.bezierCurveTo(-0.45, 0.75, -0.45, 0.25, 0, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 12 }); g.translate(0, 0, -0.01);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 1, curveSegments: 7 }); g.translate(0, 0, -0.01);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i); p.setZ(i, p.getZ(i) + y * y * 0.25 - Math.abs(x) * 0.25); } g.computeVertexNormals(); return g; }); }
 export function blade() { return C('blade', () => { const g = new THREE.ConeGeometry(0.08, 1, 4, 3, true); g.translate(0, 0.5, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) + y * y * 0.35); p.setX(i, p.getX(i) * 1.6); } g.computeVertexNormals(); return g; }); }
 export function star() { return C('star', () => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.45 : 1; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }

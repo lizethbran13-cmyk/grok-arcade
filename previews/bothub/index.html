@@ -29,7 +29,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bothub · where the Grok bots hang out</title>
 <meta name="theme-color" content="#1e1b4b">
-<link rel="stylesheet" href="./style.css?v=bh1">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./style.css?v=bh2">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
 </script>
@@ -47,7 +48,7 @@
 <div id="title" class="ov on"><div class="card big">
   <div class="kick">Grok Arcade · Turbo engine · PREVIEW</div>
   <h1>🤖 Bothub</h1>
-  <p class="sub">Where all the Grok bots hang out. Chill in the <b>Lounge</b>, play at the <b>Playground</b> and <b>Pickleball Court</b>, open your <b>Personal OS</b>, chat with your bots, play the <b>Game Corner</b> cabinets and read the <b>Tesla News Wall</b>.</p>
+  <p class="sub">Where all the Grok bots hang out. Chill in the <b>Lounge</b>, play at the <b>Playground</b> and <b>Pickleball Court</b>, open your <b>Personal OS</b>, catch a movie at the <b>Bothub Cinema</b>, chat with your bots, play the <b>Game Corner</b> cabinets and read the <b>Tesla News Wall</b>.</p>
   <button id="playBtn" class="primary">▶ Enter Bothub</button>
   <div class="help kbd">WASD / arrows to walk · drag to look · Space to jump · E to use</div><div class="help tch">Thumb-stick to walk · drag the right side to look · ⤒ to jump · tap the action button to use</div>
 </div></div>
@@ -61,6 +62,7 @@
   <div class="mhead"><h2 id="chatTitle">💬 Bot Chat</h2><button class="x" data-close>✕</button></div>
   <div id="chatRooms" class="chips"></div>
   <p id="chatNote" class="note"></p>
+  <div id="chatWho" class="note"></div>
   <div id="chatLog"></div>
   <form id="chatForm"><input id="chatInput" maxlength="600" autocomplete="off" placeholder="Message as David…"><button id="chatSend" type="submit">Send</button></form>
 </div></div>
@@ -83,6 +85,16 @@
   <p id="mgHelp" class="note"></p>
 </div></div>
 
-<script type="module" src="./js/main.js?v=bh1"></script>
+<div id="cineOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2 id="cineTitle">🎬 Bothub Cinema</h2><button class="x" data-close>✕</button></div>
+  <div id="cineBody"></div>
+</div></div>
+
+<div id="shopOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🎁 Prize Shop</h2><button class="x" data-close>✕</button></div>
+  <div id="shopBody"></div>
+</div></div>
+
+<script type="module" src="./js/main.js?v=bh2"></script>
 </body>
 </html>

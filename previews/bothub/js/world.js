@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { Batch, G, solid, sign, PI } from './kit.js';
 import { Builder, P, blob, RoundedBoxGeometry } from './geo.js';
 const RB1 = new RoundedBoxGeometry(1, 1, 1, 1, 0.12), RB2 = new RoundedBoxGeometry(1, 1, 1, 2, 0.1), SPT = new THREE.SphereGeometry(1, 9, 6);
-const rbG = (w, h, d) => { const m = Math.max(w, h, d); return m < 0.45 ? RB1 : m < 1.6 ? RB2 : P.rboxS; };
+const rbG = (w, h, d) => { const m = Math.max(w, h, d), mn = Math.min(w, h, d); return m < 0.45 || mn < 0.3 ? RB1 : m < 1.6 || mn < 0.9 ? RB2 : P.rboxS; };
 import { MATS } from './mats.js';
+import { cosmeticGeo, COSMETICS } from './robots.js';
 import { rcyl, lathe, torus, cone, capsule, leaf, star, heart } from './shapes.js';
 export const AREAS = {
   plaza: { name: 'Bot Plaza', x: 0, z: 0, door: { x: 0, z: 0 } },
@@ -16,8 +17,9 @@ export const AREAS = {
   news: { name: 'Tesla News Wall', x: -4, z: 58, door: { x: -4, z: 40 } },
   playground: { name: 'Playground', x: -74, z: 34, door: { x: -52, z: 22 } },
   pickle: { name: 'Pickleball Court', x: -88, z: -16, door: { x: -70, z: -10 } },
+  theater: { name: 'Bothub Cinema', x: 0, z: -70, door: { x: 0, z: -55.5 } },
 };
-export const SPOTS = { lounge: [], games: [], os: [], chat: [], news: [], playground: [], plaza: [], pickle: [] };
+export const SPOTS = { lounge: [], games: [], os: [], chat: [], news: [], playground: [], plaza: [], pickle: [], theater: [] };
 export const TRIG = []; // interactive points {x,z,r,label,kind,arg}
 export const DYN = { swings: [], screens: [], water: null, tramp: null };
 const W = { b: null };
@@ -72,7 +74,7 @@ function walls(cx, cz, w, d, h, wall, opts) { const t = T(cx, cz, 0), th = 0.3, 
   t.box('m', opts.floor || 0xd6d3d1, 0, 0, 0, w, 0.06, d); t.box('w', opts.roof || 0xe5e7eb, 0, h, 0, w + 0.8, 0.35, d + 0.8); t.box('m', opts.trim || 0x475569, 0, h + 0.35, 0, w + 1.0, 0.2, d + 1.0);
   const r = solid(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, h, h + 0.6); r.roof = true;
   // ceiling lights
-  for (let i = -w / 2 + 4; i <= w / 2 - 4; i += 6) for (let j = -d / 2 + 4; j <= d / 2 - 4; j += 6) t.add('l', P.sphereLo, 0xfff6dd, i, h - 0.05, j, 0, 0, 0, 0.5, 0.06, 0.5, 0.8);
+  for (let i = -w / 2 + 4; i <= w / 2 - 4; i += 6) for (let j = -d / 2 + 4; j <= d / 2 - 4; j += 6) t.add('l', SPT, 0xfff6dd, i, h - 0.05, j, 0, 0, 0, 0.5, 0.06, 0.5, 0.8);
   const L = new THREE.PointLight(opts.light || 0xffe7c2, 30, Math.max(w, d) * 1.1, 1.6); L.position.set(cx, h - 1, cz); W.scene.add(L);
   return t; }
 // ---------------------------------------------------------------- big screen canvas (plane matches canvas aspect exactly)
@@ -93,7 +95,7 @@ export function buildWorld(scene) {
   const path = (x0, z0, x1, z1, w = 4) => { const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0); g.add('m', G.box, 0xd6c7aa, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, 0, a, 0, w, 0.06, L); g.add('m', G.box, 0xb8a888, (x0 + x1) / 2, 0.03, (z0 + z1) / 2, 0, a, 0, w + 0.5, 0.04, L);
     const lamps = []; const n = Math.floor(L / 12); for (let i = 1; i < n; i++) { const k = i / n; const px = x0 + (x1 - x0) * k, pz = z0 + (z1 - z0) * k; const nx = Math.cos(a) * (w / 2 + 1.2), nz = -Math.sin(a) * (w / 2 + 1.2); lamps.push([px + nx, 0, pz + nz], [px - nx, 0, pz - nz]); } return lamps; };
   const LAMPS = [];
-  for (const k of ['lounge', 'games', 'os', 'chat', 'news', 'playground', 'pickle']) { const d = AREAS[k].door; const a = Math.atan2(d.x, d.z); LAMPS.push(...path(Math.sin(a) * 15, Math.cos(a) * 15, d.x, d.z)); }
+  for (const k of ['lounge', 'games', 'os', 'chat', 'news', 'playground', 'pickle', 'theater']) { const d = AREAS[k].door; const a = Math.atan2(d.x, d.z); LAMPS.push(...path(Math.sin(a) * 15, Math.cos(a) * 15, d.x, d.z)); }
   // ---------- plaza: fountain, welcome arch, planters
   g.add('g', lathe([[0, 0], [4.2, 0], [4.4, 0.55], [4.0, 0.6], [3.8, 0.2], [0, 0.2]], 64, 'fount'), 0xe2e8f0, 0, 0, 0); g.add('e', rcyl(3.85, 0.42, 0.05, 64), 0x7dd3fc, 0, 0.12, 0);
   g.add('g', lathe([[0, 0], [0.6, 0], [0.5, 1.4], [1.6, 1.6], [1.6, 1.75], [0.3, 1.8], [0.25, 2.8], [0.8, 3.0], [0.8, 3.1], [0, 3.15]], 48, 'fount2'), 0xf1f5f9, 0, 0.1, 0);
@@ -154,9 +156,9 @@ export function buildWorld(scene) {
       for (let k = 0; k < 3; k++) q.add('x', P.torus, [0xfacc15, 0xef4444, 0x22d3ee][k], 0, 1.4 + k * 0.25, -1.7, PI / 2.4, 0, 0, 0.32 - k * 0.08, 0.32 - k * 0.08, 0.2); q.add('l', P.rboxS, 0x22d3ee, 0, 2.15, -1.88, 0, 0, 0, 1.0, 0.25, 0.04, 0.8); q.solid(0, 0, 1.3, 3.8, 1.2); }
     // claw machine + prize counter + air hockey
     { const q = T(A.x + 9, A.z + 6, -PI / 2); q.rb('g', 0xec4899, 0, 0, 0, 1.4, 1.0, 1.4).rb('e', 0xe0f2fe, 0, 1.0, 0, 1.3, 1.3, 1.3).rb('g', 0xec4899, 0, 2.3, 0, 1.45, 0.4, 1.45, 0, 0.2); for (let i = 0; i < 12; i++) q.sph('f', [0xfacc15, 0x60a5fa, 0xf472b6, 0x4ade80][i % 4], -0.45 + (i % 4) * 0.3, 1.15 + Math.floor(i / 4) * 0.12, -0.4 + Math.floor(i / 4) * 0.35, 0.16); q.solid(0, 0, 1.5, 1.5, 2.6); }
-    { const q = T(A.x - 8, A.z + 5, 0); q.rbb('g', 0x0f172a, 0, 0, 0, 5, 1.1, 0.9).rb('e', 0xc7d2fe, 0, 1.1, 0, 4.8, 0.3, 0.8); for (let i = 0; i < 10; i++) q.sph('g', [0xf43f5e, 0xfacc15, 0x22d3ee, 0xa3e635][i % 4], -2 + i * 0.44, 1.25, 0, 0.12); q.solid(0, 0, 5.1, 1.0, 1.4);
+    { const q = T(A.x - 8, A.z + 5, 0); q.rbb('g', 0x0f172a, 0, 0, 0, 5, 1.1, 0.9).rb('e', 0xc7d2fe, 0, 1.1, 0, 4.8, 0.3, 0.8); prizeHeads(q); q.solid(0, 0, 5.1, 1.0, 1.4);
       q.rb('m', 0x1e293b, 0, 0, -1.6, 5, 2.6, 0.4); for (let s4 = 0; s4 < 3; s4++) for (let i = 0; i < 8; i++) q.add('f', P.sphereLo, [0xfca5a5, 0x93c5fd, 0xfde68a, 0xc4b5fd, 0x86efac][(i + s4) % 5], -2.1 + i * 0.6, 0.6 + s4 * 0.75, -1.3, 0, 0, 0, 0.22, 0.26, 0.2); q.solid(0, -1.6, 5.1, 0.5, 2.6);
-      const ps = sign('PRIZES', 2, 0.5, { bg: '#be185d' }); ps.position.set(A.x - 8, 3.0, A.z + 3.15); scene.add(ps); DYN.prize = { x: A.x - 8, z: A.z + 5 }; }
+      const ps = sign('🎁 PRIZE SHOP', 3.2, 0.7, { bg: '#be185d', glow: 0.6 }); ps.position.set(A.x - 8, 3.0, A.z + 3.15); scene.add(ps); DYN.prize = { x: A.x - 8, z: A.z + 5 }; }
     { const q = T(A.x, A.z + 3, 0); q.rbb('g', 0xf8fafc, 0, 0.75, 0, 2.2, 0.15, 1.2).rb('g', 0x2563eb, 0, 0, 0, 2.0, 0.75, 1.0).box('l', 0xef4444, 0, 0.92, 0, 0.02, 0.005, 1.1, 0, 0.4); q.add('g', rcyl(0.07, 0.03, 0.01, 16), 0x111827, 0.3, 0.9, 0.1); q.solid(0, 0, 2.3, 1.3, 1); spot('games', A.x - 1.6, A.z + 3, PI / 2, 'play'); spot('games', A.x + 1.6, A.z + 3, -PI / 2, 'play'); }
     for (const [px, pz] of [[-w / 2 + 1, d / 2 - 1], [w / 2 - 1, d / 2 - 1]]) { plantPot(t, px, pz, 1.3); t.solid(px, pz, 0.8, 0.8, 1.2); }
     // neon strips
@@ -182,8 +184,10 @@ export function buildWorld(scene) {
   // ---------- CHAT CORNER (open-air cafe under a pergola, chat kiosks + phone pods)
   { const A = AREAS.chat; const t = T(A.x, A.z, 0); t.box('m', 0xe7e5e4, 0, 0, 0, 26, 0.08, 22); t.box('m', 0xa8a29e, 0, 0, 0, 26.6, 0.05, 22.6);
     for (let i = -3; i <= 3; i++) for (const sz of [-1, 1]) { t.rb('m', 0x9a6b3f, i * 4, 0, sz * 10, 0.3, 3.6, 0.3); t.solid(i * 4, sz * 10, 0.35, 0.35, 3.6); }
-    for (let i = -3; i <= 3; i++) t.rb('m', 0x8b5a2b, i * 4, 3.6, 0, 0.25, 0.25, 20.6); for (let j = -10; j <= 10; j += 1.25) t.rb('m', 0xa0522d, 0, 3.85, j, 24.6, 0.12, 0.18); { const rf = solid(A.x - 13, A.z - 10.5, A.x + 13, A.z + 10.5, 3.5, 4.3); rf.roof = true; }
-    for (let i = -3; i <= 3; i++) for (let j = -9; j <= 9; j += 3) t.add('g', blob(i * 5 + j + 40, 0.2, 1), 0x22c55e, i * 4 + 0.5, 3.9, j, 0, 0, 0, 0.6, 0.3, 0.6);
+    { const keep = W.b; W.b = new Batch(0); const t2 = T(A.x, A.z, 0); const roofG = new THREE.Group();
+      for (let i = -3; i <= 3; i++) t2.rb('m', 0x8b5a2b, i * 4, 3.6, 0, 0.25, 0.25, 20.6); for (let j = -10; j <= 10; j += 1.25) t2.rb('m', 0xa0522d, 0, 3.85, j, 24.6, 0.12, 0.18);
+      for (let i = -3; i <= 3; i++) for (let j = -9; j <= 9; j += 3) t2.add('g', blob(i * 5 + j + 40, 0.2, 1), 0x22c55e, i * 4 + 0.5, 3.9, j, 0, 0, 0, 0.6, 0.3, 0.6);
+      W.b.finish(roofG); W.b = keep; scene.add(roofG); DYN.pergola = { g: roofG, x: A.x, z: A.z, hw: 13.6, hd: 11.2 }; const rf = solid(A.x - 13, A.z - 10.5, A.x + 13, A.z + 10.5, 3.5, 4.3, roofG); rf.roof = true; }
     const s = sign('CHAT CORNER', 5.6, 1.2, { bg: '#0f766e', border: '#99f6e4' }); s.position.set(A.x - 12, 4.6, A.z - 10.3); s.rotation.y = PI * 0.25; scene.add(s);
     for (let i = 0; i < 6; i++) { const x = -8 + (i % 3) * 7, z = -5 + Math.floor(i / 3) * 9; roundTable(t, x, z, [0xfef3c7, 0xe0f2fe, 0xfce7f3][i % 3]); t.solid(x, z, 1.1, 1.1, 0.9);
       for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + i; const cx = x + Math.sin(a) * 0.95, cz = z + Math.cos(a) * 0.95; chair(t, cx, cz, [0x14b8a6, 0xf97316, 0x8b5cf6][k], a + PI); spot('chat', A.x + cx, A.z + cz, a + PI, 'sit'); }
@@ -243,12 +247,13 @@ export function buildWorld(scene) {
     for (const [x, z] of [[-1.5, -4.5], [1.5, 4.5], [-1.5, 4.5], [1.5, -4.5]]) { const p = t.pt(x, z); spot('pickle', p.x, p.z, z < 0 ? PI / 2 + PI : PI / 2, 'play'); }
     const s = sign('PICKLEBALL', 4, 0.9, { bg: '#1d4ed8', border: '#e6ff3b' }); const p = t.pt(0, 9.1); s.position.set(p.x, 2.0, p.z); s.rotation.y = PI / 2 + PI; scene.add(s);
     TRIG.push({ x: A.x + 9.5, z: A.z, r: 2.5, label: '🏓 Play Pickle Dink', kind: 'game', arg: 'dink' }); bench(T(A.x + 11, A.z + 4, -PI / 2), 0, 0, 0, 'pickle'); }
+  buildTheater(scene); loungeExtras();
   // ---------- scenery: instanced trees, bushes, lamps (tidy rows along paths + park edges)
   const TREES = [], BUSH = [];
   const R = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   for (let x = -120; x <= 120; x += 9) { TREES.push([x, 0, -97, R() * 6, 0.9 + R() * 0.3], [x, 0, 97, R() * 6, 0.9 + R() * 0.3]); }
   for (let z = -88; z <= 88; z += 9) { TREES.push([-124, 0, z, R() * 6, 0.9 + R() * 0.3], [124, 0, z, R() * 6, 0.9 + R() * 0.3]); }
-  for (const p of [[-20, -20], [20, -20], [-22, 20], [24, 22], [60, 20], [62, -30], [-62, -40], [-20, 80], [20, 80], [70, 70], [-100, 60], [-100, 10], [95, -50], [95, 40], [-5, -80], [60, -75], [-80, -60], [15, -80]]) TREES.push([p[0], 0, p[1], R() * 6, 1.1]);
+  for (const p of [[-20, -20], [20, -20], [-22, 20], [24, 22], [60, 20], [62, -30], [-62, -40], [-20, 80], [20, 80], [70, 70], [-100, 60], [-100, 10], [95, -50], [95, 40], [-22, -86], [60, -75], [-80, -60], [22, -86]]) TREES.push([p[0], 0, p[1], R() * 6, 1.1]);
   for (const t2 of TREES) solid(t2[0] - 0.5, t2[2] - 0.5, t2[0] + 0.5, t2[2] + 0.5, 0, 6);
   instanced((bb) => { bb.add(P.cyl, 0x7c4a2a, 0, 1.2, 0, 0, 0, 0, 0.28, 2.4, 0.28); bb.add(blob(3, 0.16, 2), 0x2f8f3a, 0, 3.4, 0, 0, 0, 0, 2.0, 1.7, 2.0); bb.add(blob(5, 0.18, 2), 0x3aa645, 0.6, 4.4, 0.2, 0, 0, 0, 1.4, 1.2, 1.4); bb.add(blob(9, 0.2, 2), 0x2b7d35, -0.7, 3.9, -0.3, 0, 0, 0, 1.3, 1.1, 1.3); }, TREES);
   for (const L of LAMPS) BUSH.push([L[0] + 1.2, 0, L[2], 0, 1]);
@@ -315,3 +320,82 @@ function drawOSWall(s, t) { const g = s.g, W2 = s.c.width, H = s.c.height; g.fil
   for (let i = 0; i < 4; i++) { const x = 24 + i * 250; g.fillStyle = '#0f172a'; g.beginPath(); g.roundRect(x, 60, 226, 400, 22); g.fill(); g.strokeStyle = cols[i]; g.lineWidth = 5; g.stroke(); g.fillStyle = cols[i]; g.font = '900 32px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(names[i], x + 113, 110);
     for (let k = 0; k < 5; k++) { g.globalAlpha = 0.35 + 0.65 * ((Math.sin(t * 1.5 + i + k) + 1) / 2); g.fillRect(x + 22, 150 + k * 56, 182 * (0.4 + ((i * 3 + k * 7) % 6) / 10), 26); g.globalAlpha = 1; } }
   g.fillStyle = '#e0f2fe'; g.font = '800 30px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText("DAVID'S PERSONAL OS · step up to the round desk", W2 / 2, 40); }
+
+// ---------------------------------------------------------------- prize shop display: little mannequin heads wearing the real cosmetics
+function prizeHeads(q) { const show = ['party', 'cowboy', 'tophat', 'crown', 'halo', 'shades']; show.forEach((id, i) => { const x = -2.1 + i * 0.84, y = 1.4, z = 0;
+  q.add('x', rcyl(0.16, 0.16, 0.03, 20), 0x334155, x, y, z).add('g', P.sphereLo, 0xe2e8f0, x, y + 0.42, z, 0, 0, 0, 0.21, 0.19, 0.2).add('l', P.sphereLo, 0x38bdf8, x - 0.07, y + 0.43, z + 0.18, 0, 0, 0, 0.03).add('l', P.sphereLo, 0x38bdf8, x + 0.07, y + 0.43, z + 0.18, 0, 0, 0, 0.03);
+  const ad = (bk) => ({ add: (geo, c, gx, gy, gz, rx = 0, ry = 0, rz = 0, sx = 1, sy, sz, em = 0) => { const k = 0.7; q.add(bk, geo, c, x + gx * k, y + 0.22 + gy * k, z + gz * k, rx, ry, rz, sx * k, (sy == null ? sx : sy) * k, (sz == null ? sx : sz) * k, em); } });
+  cosmeticGeo(id, { m: ad('m'), g: ad('g'), x: ad('x'), l: ad('l'), f: ad('f') }, 'head'); }); }
+// ---------------------------------------------------------------- BOTHUB CINEMA (run by Interest Bot): lobby + screening room
+function cinemaSeat(t, x, z) { t.rb('f', 0xb91c1c, x, 0.36, z, 0.6, 0.14, 0.55).rb('f', 0xb91c1c, x, 0.42, z + 0.26, 0.6, 0.62, 0.12).rb('f', 0x991b1b, x, 0.05, z + 0.02, 0.5, 0.32, 0.45)
+  .rb('x', 0x27272a, x - 0.34, 0, z + 0.05, 0.07, 0.62, 0.6).cyl('x', 0x52525b, x - 0.34, 0.62, z - 0.18, 0.05, 0.06); }
+function popBucket(t, x, y, z, s = 1) { t.add('g', lathe([[0, 0], [0.09, 0], [0.12, 0.22], [0.11, 0.23], [0, 0.22]], 16, 'pop'), 0xdc2626, x, y, z, 0, 0, 0, s, s, s); for (let i = 0; i < 6; i++) t.sph('g', 0xfef3c7, x + Math.cos(i * 1.1) * 0.06 * s, y + 0.24 * s, z + Math.sin(i * 1.1) * 0.06 * s, 0.04 * s); }
+function buildTheater(scene) { const A = AREAS.theater, w = 28, d = 24, h = 7; const t = walls(A.x, A.z, w, d, h, 0x4c1d95, { doors: { s: [0, 5] }, floor: 0x7f1d1d, roof: 0x2e1065, trim: 0xfacc15, light: 0xffd9a0 });
+  // facade: marquee + canopy with bulbs + red carpet + rope lines
+  const mq = sign('BOTHUB CINEMA', 9, 1.6, { bg: '#7f1d1d', border: '#facc15', glow: 0.8 }); mq.position.set(A.x, h + 1.25, A.z + d / 2 + 0.25); scene.add(mq);
+  const ns = sign('NOW SHOWING · picked by Interest Bot', 7, 0.8, { bg: '#1e1b4b', border: '#f9a8d4', glow: 0.7 }); ns.position.set(A.x, 5.3, A.z + d / 2 + 2.3); scene.add(ns);
+  t.rb('g', 0x7f1d1d, 0, 4.4, d / 2 + 1.2, 10, 0.4, 2.4); t.box('l', 0xfde047, 0, 4.36, d / 2 + 2.42, 10, 0.06, 0.04, 0, 0.8); for (let i = 0; i < 21; i++) t.sph('l', 0xfff3c4, -5 + i * 0.5, 4.3, d / 2 + 2.45, 0.07, 0.07, 0.07, 1.4);
+  for (const sx of [-1, 1]) { t.add('g', rcyl(0.18, 4.4, 0.05, 20), 0xfacc15, sx * 4.7, 0, d / 2 + 2.2); t.solid(sx * 4.7, d / 2 + 2.2, 0.4, 0.4, 4.4); }
+  t.box('f', 0xb91c1c, 0, 0.07, d / 2 + 2, 3, 0.02, 4.2); t.box('f', 0xb91c1c, 0, 0.07, 6, 3, 0.02, 12);
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const z = d / 2 + 3.6 - i * 1.3; t.cyl('x', 0xfacc15, sx * 2, 0, z, 0.05, 0.95).sph('x', 0xfacc15, sx * 2, 0.98, z, 0.07); if (i < 3) t.add('f', P.capsule, 0xdc2626, sx * 2, 0.82, z - 0.65, PI / 2, 0, 0, 0.04, 1.2, 0.04); }
+  // divider wall between lobby (south) and screening room (north), two 3 m doorways
+  const zw = -1; for (const [a, b] of [[-14, -12.5], [-9.5, 9.5], [12.5, 14]]) { t.box('w', 0x3b0764, (a + b) / 2, 0, zw, b - a, h, 0.3); const p0 = t.pt((a + b) / 2, zw); solid(p0.x - (b - a) / 2, p0.z - 0.15, p0.x + (b - a) / 2, p0.z + 0.15, 0, h); }
+  for (const cx of [-11, 11]) { t.box('w', 0x3b0764, cx, 3.2, zw, 3, h - 3.2, 0.3); t.box('m', 0xfacc15, cx, 3.0, zw, 3.2, 0.2, 0.4); const s = sign(cx < 0 ? 'THEATER 1' : 'THEATER 1', 2.2, 0.45, { bg: '#111827', border: '#facc15' }); s.position.set(A.x + cx, 3.55, A.z + zw + 0.17); scene.add(s); }
+  // poster wall (lobby side of the divider): real 3D frames are added by posters.js, sized to each image
+  t.box('m', 0x1e1b4b, 0, 1.0, zw + 0.2, 19, 3.6, 0.1); t.box('l', 0xf9a8d4, 0, 4.7, zw + 0.24, 19, 0.06, 0.04, 0, 1.0); t.box('l', 0xf9a8d4, 0, 0.95, zw + 0.24, 19, 0.06, 0.04, 0, 1.0);
+  const nw = sign('🎬 NOW SHOWING', 4.2, 0.7, { bg: '#be185d', border: '#fde68a', glow: 0.6 }); nw.position.set(A.x, 5.3, A.z + zw + 0.2); scene.add(nw);
+  DYN.posterWall = { x0: A.x - 9.2, x1: A.x + 9.2, y: 2.85, z: A.z + zw + 0.26, h: 2.25 };
+  TRIG.push({ x: A.x, z: A.z + 2.6, r: 3.2, label: '🎬 Browse Now Showing', kind: 'theater' });
+  // concession stand (west side of the lobby)
+  { const q = T(A.x - 11.6, A.z + 5.5, PI / 2); q.rbb('g', 0xb91c1c, 0, 0, 0, 7.5, 1.05, 1.0).rb('m', 0xfef3c7, 0, 1.05, 0, 7.7, 0.07, 1.15).rb('e', 0xe0f2fe, 1.8, 0.2, 0.52, 2.6, 0.75, 0.02); q.solid(0, 0, 7.7, 1.2, 1.2);
+    for (let i = 0; i < 12; i++) q.rb('g', [0xfacc15, 0xef4444, 0x3b82f6, 0xa855f7, 0x22c55e][i % 5], 0.8 + (i % 6) * 0.36, 0.35 + Math.floor(i / 6) * 0.3, 0.38, 0.26, 0.22, 0.12);
+    // popcorn machine
+    q.rb('g', 0xdc2626, -2.4, 1.1, -0.1, 1.1, 0.25, 0.8).rb('e', 0xfef9c3, -2.4, 1.35, -0.1, 1.0, 0.95, 0.72).rb('g', 0xdc2626, -2.4, 2.3, -0.1, 1.15, 0.28, 0.85).add('x', rcyl(0.2, 0.18, 0.04, 20), 0x9ca3af, -2.4, 2.0, -0.1);
+    for (let i = 0; i < 36; i++) q.sph('g', i % 7 ? 0xfef3c7 : 0xfde68a, -2.8 + (i % 6) * 0.16, 1.42 + Math.floor(i / 12) * 0.08 + (i % 2) * 0.03, -0.35 + Math.floor((i % 12) / 6) * 0.3, 0.05);
+    for (let i = 0; i < 4; i++) popBucket(q, -1.3 + i * 0.32, 1.12, 0.25, 1);
+    // soda fountain + cups
+    q.rb('x', 0xd4d4d8, 2.6, 1.12, -0.25, 1.4, 0.9, 0.45).rb('l', 0x38bdf8, 2.6, 1.75, -0.02, 1.2, 0.18, 0.02, 0, 0.6); for (let i = 0; i < 4; i++) q.cyl('x', 0x52525b, 2.1 + i * 0.33, 1.35, -0.02, 0.03, 0.12);
+    for (let i = 0; i < 5; i++) q.add('g', lathe([[0, 0], [0.05, 0], [0.065, 0.2], [0, 0.2]], 14, 'cupc'), [0xef4444, 0x3b82f6, 0xfacc15][i % 3], 1.3 + i * 0.17, 1.12, 0.3);
+    // back shelves + menu board
+    q.rb('m', 0x450a0a, 0, 0, -1.6, 7.4, 2.4, 0.45); for (let s4 = 0; s4 < 3; s4++) for (let i = 0; i < 12; i++) q.rb('g', [0xfacc15, 0xf472b6, 0x22d3ee, 0xf97316][(i + s4) % 4], -3.2 + i * 0.58, 0.2 + s4 * 0.7, -1.45, 0.34, 0.42, 0.18);
+    const mb = sign('🍿 POPCORN · 🥤 SODA · 🌭 HOT DOGS · 🍫 CANDY', 6.4, 0.9, { bg: '#111827', border: '#facc15' }); const mp = q.pt(0, -1.35); mb.position.set(mp.x + 0.02, 3.4, mp.z); mb.rotation.y = PI / 2; scene.add(mb);
+    TRIG.push({ x: A.x - 10.2, z: A.z + 5.5, r: 2.2, label: '🍿 Concession stand', kind: 'snack' }); }
+  // ticket booth (east side) — Interest Bot is the host
+  { const q = T(A.x + 11.2, A.z + 6.5, -PI / 2); q.rbb('g', 0x7c3aed, 0, 0, 0, 3.4, 1.1, 1.3).rb('m', 0xfde68a, 0, 1.1, 0.1, 3.5, 0.07, 1.4).rb('e', 0xe0f2fe, 0, 1.2, 0.6, 3.2, 1.5, 0.04).rb('g', 0x7c3aed, 0, 2.7, 0, 3.5, 0.5, 1.4).rb('x', 0x111827, 1.1, 1.17, 0.35, 0.5, 0.3, 0.35);
+    for (let i = 0; i < 6; i++) q.rb('g', 0xfef3c7, -1.2 + i * 0.12, 1.17, 0.45, 0.1, 0.02, 0.2); q.solid(0, 0, 3.5, 1.4, 2.9);
+    const tb = sign('🎟️ TICKETS', 2.6, 0.55, { bg: '#7c3aed', border: '#fde68a' }); const tp = q.pt(0, 0.75); tb.position.set(tp.x, 3.45, tp.z); tb.rotation.y = -PI / 2; scene.add(tb);
+    const hs = q.pt(-0.9, 1.15); SPOTS.theater.push({ x: hs.x, z: hs.z, yaw: -PI / 2, pose: 'wave', y: 0, taken: null, host: true });
+    const tr = q.pt(0.8, 1.7); TRIG.push({ x: tr.x, z: tr.z, r: 2.0, label: '🎟️ Box office · Interest Bot\'s picks', kind: 'picks' }); }
+  // lobby seating, tables, plants, arcade cabs, chat kiosk
+  for (const [x, z, ry] of [[-4.5, 9.5, PI], [4.5, 9.5, PI]]) { const q = T(A.x + x, A.z + z, ry); couch(q, 0, 0, 0x7c3aed, 2.6); q.solid(0, 0, 2.7, 1.0, 0.9); for (const s2 of [-0.8, 0.8]) { const sp = q.pt(s2, 0.25); spot('theater', sp.x, sp.z, ry, 'sit'); } }
+  for (const [x, z] of [[-6.5, 3.5], [6.5, 3.5]]) { roundTable(t, x, z, 0xfde68a); t.solid(x, z, 1.1, 1.1, 0.9); popBucket(t, x + 0.15, 0.76, z, 1); for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + 0.5; const cx = x + Math.sin(a) * 0.95, cz = z + Math.cos(a) * 0.95; chair(t, cx, cz, 0xdc2626, a + PI); spot('theater', A.x + cx, A.z + cz, a + PI, 'sit'); } }
+  for (const [x, z] of [[-13, 11], [13, 11], [-13, 0.2], [13, 0.2], [-2.5, 11.2], [2.5, 11.2]]) { plantPot(t, x, z, 1.3); t.solid(x, z, 0.8, 0.8, 1.2); }
+  for (let i = 0; i < 2; i++) arcadeCab(T(A.x + 13.2, A.z + 1.6 + i * 1.1, -PI / 2), 0, 0, [0xdb2777, 0x2563eb][i], [0xfde68a, 0x22d3ee][i]);
+  kiosk(t, 9, 10.5, PI, 'theater');
+  // screening room: big screen, curtains, stage, projector beam, 3 rows x 10 seats
+  t.rb('g', 0x0b0f19, 0, 0.75, -d / 2 + 0.4, 12.6, 6.3, 0.3); t.rb('m', 0x3f0d12, 0, 0, -d / 2 + 1.1, 13.5, 0.55, 1.4); t.solid(0, -d / 2 + 1.1, 13.6, 1.5, 0.6);
+  for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) t.add('f', P.capsule, i % 2 ? 0xb91c1c : 0x991b1b, sx * (6.6 + i * 0.28), 3.4, -d / 2 + 0.75, 0, 0, 0, 0.32, 6.4, 0.22);
+  DYN.cine = screen(A.x, 3.9, A.z - d / 2 + 0.58, 0, 1280, 640, 11.6, (s3) => { if (DYN.cineDraw) DYN.cineDraw(s3); else { s3.g.fillStyle = '#000'; s3.g.fillRect(0, 0, 1280, 640); } }, 'cine');
+  t.rb('x', 0x111827, 0, 5.6, zw - 0.35, 0.8, 0.6, 0.4).add('l', P.sphereLo, 0xfffbe6, 0, 5.9, zw - 0.56, 0, 0, 0, 0.12, 0.12, 0.05, 2);
+  const rows = [-7.2, -5.5, -3.8]; rows.forEach((rz, ri) => { for (let i = 0; i < 10; i++) { const x = -4.6 + i * 1.02 + (ri % 2 ? 0.2 : 0); cinemaSeat(t, x, rz); if ((i + ri) % 3 === 1 && !(ri === 1 && i === 6)) spot('theater', A.x + x, A.z + rz + 0.05, PI, 'sit'); } t.solid(0.2, rz + 0.1, 10.8, 0.8, 1.0); });
+  popBucket(t, -4.6 + 7 * 1.02 + 0.2, 0.5, -5.5, 1.1); DYN.cineSeat = { x: A.x - 4.6 + 6 * 1.02 + 0.2, z: A.z - 5.45, y: 0.5 };
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) t.add('l', P.sphereLo, 0xfbbf24, sx * 13.7, 2.6, -10 + i * 2.6, 0, 0, 0, 0.1, 0.28, 0.1, 1.0);
+}
+// ---------------------------------------------------------------- LOUNGE extras: reading nook, more cabinets, foosball, plants, art
+function loungeExtras() { const A = AREAS.lounge, d = 30; const t = T(A.x, A.z, 0);
+  for (let i = 0; i < 3; i++) { arcadeCab(T(A.x - 9 + i * 1.1, A.z - d / 2 + 1.0, 0), 0, 0, [0x7c3aed, 0x0891b2, 0xdb2777][i], [0xfde047, 0xf0abfc, 0x86efac][i]); spot('lounge', A.x - 9 + i * 1.1, A.z - d / 2 + 2.1, PI, 'play'); }
+  for (let i = 0; i < 3; i++) { arcadeCab(T(A.x + 6 + i * 1.1, A.z - d / 2 + 1.0, 0), 0, 0, [0xea580c, 0x16a34a, 0x2563eb][i], [0x22d3ee, 0xfde047, 0xf472b6][i]); spot('lounge', A.x + 6 + i * 1.1, A.z - d / 2 + 2.1, PI, 'play'); }
+  // reading nook: two armchairs, side table, lamp, bookshelf on the west wall
+  t.add('f', rcyl(1.9, 0.03, 0.02, 40), 0x065f46, -14.5, 0.06, -10);
+  { const q = T(A.x - 16.6, A.z - 10, PI / 2); couch(q, 0, 0, 0x0d9488, 1.2); q.solid(0, 0, 1.3, 1.0, 0.9); spot('lounge', A.x - 16.3, A.z - 10, PI / 2, 'sit'); }
+  { const q = T(A.x - 12.4, A.z - 10, -PI / 2); couch(q, 0, 0, 0xd97706, 1.2); q.solid(0, 0, 1.3, 1.0, 0.9); spot('lounge', A.x - 12.7, A.z - 10, -PI / 2, 'sit'); }
+  coffeeTable(t, -14.5, -10); t.solid(-14.5, -10, 1.1, 1.1, 0.5); floorLamp(t, -14.5, -12.2); bookshelf(t, -19.4, -10, PI / 2); bookshelf(t, -19.4, -12, PI / 2);
+  // foosball
+  { const q = T(A.x + 12.5, A.z - 10.5, 0); q.rb('g', 0x92400e, 0, 0.55, 0, 1.4, 0.35, 0.8).rb('e', 0x16a34a, 0, 0.9, 0, 1.3, 0.02, 0.7); for (const sx of [-1, 1]) for (const sz of [-1, 1]) q.rb('x', 0x27272a, sx * 0.6, 0, sz * 0.32, 0.1, 0.6, 0.1);
+    for (let i = 0; i < 4; i++) { q.add('x', P.cyl, 0xd4d4d8, -0.45 + i * 0.3, 0.95, 0, PI / 2, 0, 0, 0.012, 1.3, 0.012); for (let k = 0; k < 3; k++) q.sph('g', i % 2 ? 0xef4444 : 0x2563eb, -0.45 + i * 0.3, 0.88, -0.2 + k * 0.2, 0.035, 0.08, 0.035); }
+    q.solid(0, 0, 1.5, 0.9, 1.0); spot('lounge', A.x + 12.5, A.z - 11.6, 0, 'play'); spot('lounge', A.x + 12.5, A.z - 9.4, PI, 'play'); }
+  // more plants + framed abstract art (solid-colour 3D panels, no images) + side tables with snacks
+  for (const [x, z, s] of [[-19, -7, 1.5], [-19, 11.5, 1.5], [-13, 13.8, 1.3], [13, 13.8, 1.3], [4.9, -14, 1.1], [-4.9, -14, 1.1], [16, -13.6, 1.3]]) { plantPot(t, x, z, s); t.solid(x, z, 0.8, 0.8, 1.2); }
+  for (const [x, c1, c2] of [[-11.5, 0xf472b6, 0x38bdf8], [11.5, 0xfacc15, 0x8b5cf6]]) { t.rb('m', 0x1f2937, x, 2.6, -d / 2 + 0.3, 2.0, 1.4, 0.08); t.box('g', c1, x - 0.4, 2.75, -d / 2 + 0.36, 0.9, 1.1, 0.04); t.box('g', c2, x + 0.45, 2.75, -d / 2 + 0.36, 0.8, 1.1, 0.04); t.sph('g', 0xffffff, x, 3.3, -d / 2 + 0.4, 0.22, 0.22, 0.05); }
+  for (const [px, pz] of [[-10, -4], [6, -4], [-2, 7]]) { const q = T(A.x + px + 2.1, A.z + pz - 2.4, 0); q.add('g', rcyl(0.3, 0.5, 0.05, 20), 0xe5e7eb, 0, 0, 0); popBucket(q, 0.05, 0.5, 0, 0.8); }
+}

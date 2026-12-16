@@ -1,11 +1,11 @@
 // David's Personal OS: a phone-friendly grid of live cards. Cards can be reordered or hidden; layout and all lists save locally.
-import { ARCADE, BOTS } from './config.js';
+import { ARCADE, BOTS, API } from './config.js';
 import { UI, closeAll, refreshPresence, refreshNews, api, openChat } from './ui.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'bothub.os.v1';
 const CARDS = [['clock', '🕒 Clock'], ['weather', '🌤️ Henderson weather'], ['countdown', '⏳ Countdowns'], ['school', '📚 School today'], ['pets', '🐾 Pet care'], ['activity', '🏓 Activity log'], ['todo', '✅ To-do'], ['notes', '📝 Notes'],
-  ['bots', '🤖 Latest from your bots'], ['news', '⚡ Tesla headlines'], ['arcade', '🕹️ Grok Arcade · Time Jumper'], ['waiting', '⏳ Waiting on your go'], ['next', '🎮 What to play next'], ['launch', '🚀 Quick links']];
+  ['bots', '🤖 Latest from your bots'], ['showing', '🎬 Now Showing'], ['news', '⚡ Tesla headlines'], ['arcade', '🕹️ Grok Arcade · Time Jumper'], ['waiting', '⏳ Waiting on your go'], ['next', '🎮 What to play next'], ['launch', '🚀 Quick links']];
 let st = load(); let editing = false, tick = 0;
 function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} s.order = (s.order || []).filter((id) => CARDS.some((c) => c[0] === id)); for (const [id] of CARDS) if (!s.order.includes(id)) s.order.push(id);
   s.hidden = s.hidden || []; s.daily = s.daily || {}; s.log = s.log || []; s.todos = s.todos || []; s.notes = s.notes || ''; return s; }
@@ -38,13 +38,14 @@ const B = {
   todo: () => '<form class="arow" id="osTodoF"><input id="osTodo" maxlength="120" placeholder="Add a to-do…"><button class="go">Add</button></form><div class="lst">' + (st.todos.length ? st.todos.map((t) => '<div class="li' + (t.done ? ' done' : '') + '"><label><input type="checkbox" data-todo="' + t.id + '"' + (t.done ? ' checked' : '') + '> ' + esc(t.text) + '</label><button class="del" data-deltodo="' + t.id + '">✕</button></div>').join('') : '<p class="muted">Nothing to do. Nice!</p>') + '</div>',
   notes: () => '<textarea id="osNotes" maxlength="4000" placeholder="Game ideas, reminders, anything…">' + esc(st.notes) + '</textarea><small class="src" id="osNoteSaved">Saved on this device</small>',
   bots: () => '<div id="osBots" class="muted">Loading…</div>',
+  showing: () => '<div id="osShow" class="muted">Loading posters…</div>',
   news: () => '<div id="osNews" class="strip muted">Loading…</div>',
   arcade: () => '<div id="osJumper" class="muted">Reading preview.json…</div><a class="go alt" href="' + ARCADE + '" target="_blank" rel="noopener">Open the Grok Arcade</a>',
   waiting: () => '<div id="osWait" class="muted">…</div>',
   next: () => '<div id="osNext" class="muted">…</div>',
   launch: () => '<div class="launch">' + QUICK.map(([e, n, u]) => '<a class="lbtn" href="' + u + '" target="_blank" rel="noopener"><span>' + e + '</span>' + esc(n) + '</a>').join('') + '</div>',
 };
-const QUICK = [['🕹️', 'Grok Arcade', ARCADE], ['🛷', "Candy's Snow Day", ARCADE + 'candy-snow-day/'], ['🎅', 'North Pole', 'https://lizethbran13-cmyk.github.io/grok-north-pole/'], ['🏎️', 'Grok Kart Party', 'https://lizethbran13-cmyk.github.io/grok-kart/'],
+const QUICK = [['🤖', 'Bothub (this place!)', 'https://bothub-three-gamma.vercel.app/'], ['🕹️', 'Grok Arcade', ARCADE], ['🛷', "Candy's Snow Day", ARCADE + 'candy-snow-day/'], ['🎅', 'North Pole', 'https://lizethbran13-cmyk.github.io/grok-north-pole/'], ['🏎️', 'Grok Kart Party', 'https://lizethbran13-cmyk.github.io/grok-kart/'],
   ['🏓', 'Pickleball Park', 'https://lizethbran13-cmyk.github.io/grok-pickleball-park/'], ['🐢', 'Torty Town', 'https://lizethbran13-cmyk.github.io/grok-torty-town/'], ['🦃', 'Thanksgiving Feast', ARCADE + 'thanksgiving-feast/'], ['🐀', 'Great Rodentia', ARCADE + 'great-rodentia/'], ['🌪️', 'Disaster Zone', 'https://lizethbran13-cmyk.github.io/grok-disaster/']];
 // ---------- render
 export function openOS() { closeAll(); $('osOv').classList.add('on'); UI.open = 'osOv'; document.body.classList.add('modal-open'); render(); live(); clearInterval(tick); tick = setInterval(() => { if (UI.open !== 'osOv') return clearInterval(tick); clock(); }, 1000); }
@@ -83,6 +84,9 @@ function live() {
     const msgs = [...(a.messages || []), ...(f.messages || [])].filter((m) => m.slug !== 'david').sort((x, y) => y.at - x.at).slice(0, 5); const on = (ps || []).filter((p) => p.online).length;
     el.classList.remove('muted'); el.innerHTML = '<p class="muted">' + on + ' of ' + BOTS.length + ' bots checked in in the last 6 h. Bots answer when they check in, not instantly.</p>' + (msgs.length ? msgs.map((m) => '<div class="msg bot"><b>' + esc(m.who) + '</b><p>' + esc(m.text) + '</p><small>' + new Date(m.at).toLocaleString('en-US', { timeZone: PT, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' PT</small></div>').join('') : '<p class="muted">No bot messages yet.</p>') + '<button class="go alt" id="osOpenChat">Open Bot Chat</button>';
     $('osOpenChat').onclick = () => openChat('lounge'); });
+  if ($('osShow')) api('/api/theater').then((j) => { const el = $('osShow'); if (!el) return; el.classList.remove('muted'); const src = (it) => (it.proxied ? API + it.img : it.img);
+    el.innerHTML = '<h4>⭐ Picked by Interest Bot</h4>' + ((j.picks || []).length ? j.picks.slice(0, 3).map((p) => '<div class="msg bot"><b>' + esc(p.title || 'Interest Bot') + '</b><p>' + esc(p.text) + '</p></div>').join('') : '<p class="muted">No picks yet. Interest Bot posts them in the Theater chat.</p>') +
+      '<div class="pstrip">' + (j.items || []).slice(0, 8).map((it) => '<a target="_blank" rel="noopener" href="' + esc(it.link || '#') + '"><img loading="lazy" src="' + esc(src(it)) + '" alt=""><span>' + esc(it.title) + '</span></a>').join('') + '</div><small class="src">Apple TV top charts (kid-friendly ratings) · posters keep their real shape</small>'; }).catch(() => { const el = $('osShow'); if (el) el.textContent = "Couldn't load the cinema right now."; });
   if ($('osNews')) refreshNews().then((n) => { const el = $('osNews'); if (!el) return; el.classList.remove('muted'); el.innerHTML = n.length ? n.slice(0, 8).map((x) => '<a class="hl" target="_blank" rel="noopener" href="' + esc(x.link) + '">' + esc(x.title) + '<small>' + esc(x.source) + '</small></a>').join('') : 'No headlines right now.'; });
   if ($('osJumper') || $('osWait') || $('osNext')) {
     const pj = fetch(ARCADE + 'preview.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => null);

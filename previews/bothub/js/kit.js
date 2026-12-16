@@ -16,10 +16,20 @@ export const G = {
   const idx = [0, 2, 1, 3, 4, 5, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4, 0, 1, 4, 0, 4, 3];
   const pos = []; for (const i of idx) pos.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); G.prism = g; }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+// lighter stand-ins for small props (same shapes, fewer triangles; big/hero pieces keep full tessellation)
+const LITE = { sph9: new THREE.SphereGeometry(1, 9, 6), sph12: new THREE.SphereGeometry(1, 12, 8), capM: new THREE.CapsuleGeometry(0.5, 1, 4, 12), torS: new THREE.TorusGeometry(1, 0.3, 8, 18), torM: new THREE.TorusGeometry(1, 0.3, 10, 24) };
+let RB1 = null, RB2 = null;
+function lite(geom, sx, sy, sz) { const a = Math.abs(sx), b = Math.abs(sy == null ? sx : sy), c = Math.abs(sz == null ? sx : sz); const m = Math.max(a, b, c), mn = Math.min(a, b, c);
+  if (geom === P.sphere || geom === P.sphereLo || geom === G.sph) return m < 0.2 ? LITE.sph9 : m < 0.6 ? LITE.sph12 : geom;
+  if (geom === P.capsule) return m < 0.9 ? LITE.capM : geom;
+  if (geom === P.torus) return m < 0.4 ? LITE.torS : m < 1.2 ? LITE.torM : geom;
+  if (geom === G.cyl && m < 0.15) return G.cyl8;
+  if (geom === P.rbox || geom === P.rboxS) { if (!RB1) { RB1 = new P.rbox.constructor(1, 1, 1, 1, 0.12); RB2 = new P.rbox.constructor(1, 1, 1, 2, 0.1); } return mn < 0.3 || m < 0.45 ? RB1 : mn < 0.9 ? RB2 : geom; }
+  return geom; }
 export class Batch {
   constructor(chunk = 0) { this.chunk = chunk; this.parts = new Map(); this.verts = 0; }
   add(bucket, geom, color, x, y, z, rx, ry, rz, sx, sy, sz, em = 0) {
-    let g = geom.index ? geom.toNonIndexed() : geom.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    geom = lite(geom, sx, sy, sz); let g = geom.index ? geom.toNonIndexed() : geom.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     _e.set(rx || 0, ry || 0, rz || 0, 'YXZ'); _q.setFromEuler(_e); _m.compose(_v.set(x, y, z), _q, _s.set(sx, sy == null ? sx : sy, sz == null ? sx : sz)); g.applyMatrix4(_m);
     _c.set(color); const k = 1 + em, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = _c.r * k; a[i * 3 + 1] = _c.g * k; a[i * 3 + 2] = _c.b * k; }

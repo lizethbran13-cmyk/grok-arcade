@@ -9,7 +9,9 @@ import { initMats } from './mats.js';
 import { makePet, animPet } from './pets.js';
 import { $, toast, clamp } from './util.js';
 import { buildWorld, AREAS, SPOTS, TRIG, DYN, SCREENDATA } from './world.js';
-import { makeRobot, animRobot, lodRobot, setTag } from './robots.js';
+import { makeRobot, animRobot, lodRobot, setTag, wearCosmetics, LOOKS, COSMETICS } from './robots.js';
+import { initCinema, tickCinema, openNowShowing } from './posters.js';
+import { openShop, wornIds, cosState } from './shop.js';
 import { BOTS, API } from './config.js';
 import { openOS } from './os.js';
 import { UI, initUI, openChat, openNews, closeAll, refreshPresence, refreshNews, api } from './ui.js';
@@ -22,38 +24,50 @@ setEnvironment({ skyTop: 0x2f7fd6, skyMid: 0xa9d4f5, skyBot: 0xe9f2f8, sunDir: [
 initMats(); buildWorld(scene);
 const world = { ray: (o, d, m, f) => ray(o, d, m, f) };
 // inner door points so bots walk through real door gaps
-const INNER = { lounge: { x: -40, z: -39 }, games: { x: 34, z: -41 }, os: { x: 72, z: -4 } };
+const INNER = { lounge: { x: -40, z: -39 }, games: { x: 34, z: -41 }, os: { x: 72, z: -4 }, theater: { x: 0, z: -61 } };
 AREAS.os.door = { x: 63.5, z: -4 }; AREAS.pickle.door = { x: -75, z: -16 };
 // ---------------- save
 const KEY = 'bothub.v1'; let S = { tickets: 0, best: {}, plays: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = Object.assign(S, s); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 // ---------------- player (David's bot)
-const me = makeRobot('david', 'David'); me.tag.visible = false; me.noTag = true; scene.add(me.root);
+const BASE_DAVID = { ...LOOKS.david, acc: [...LOOKS.david.acc] }; let me = null;
+function buildMe() { const c = cosState(S); const paint = COSMETICS.find((x) => x.id === c.worn.paint); LOOKS.david = { ...BASE_DAVID, c1: paint ? paint.c1 : BASE_DAVID.c1, acc: c.worn.hat ? ['paddle'] : [...BASE_DAVID.acc] };
+  const old = me; me = makeRobot('david', 'David'); me.tag.visible = false; me.noTag = true; wearCosmetics(me, wornIds(S).filter((id) => { const it = COSMETICS.find((x) => x.id === id); return it && it.slot !== 'paint'; }));
+  if (old) { me.x = old.x; me.z = old.z; me.y = old.y; me.yaw = old.yaw; scene.remove(old.root); old.root.traverse((o) => o.geometry && o.geometry.dispose()); } scene.add(me.root); }
+buildMe();
 const P = { x: 0, z: 13.2, y: 0, vy: 0, yaw: PI, speed: 0, air: false };
 const cam = new FollowCam(); cam.yaw = 0; cam.dist = cam.want = 7;
 // ---------------- bots
+const START = { 'gamer-grok': 'plaza', 'holiday-desk-director': 'plaza', 'boss-bot-jr': 'plaza', 'pet-keeper': 'plaza', 'deal-bot': 'lounge', 'boss-chat': 'lounge', 'shop-bot': 'lounge', 'helper-bot': 'lounge', 'super-chat': 'lounge', 'interest-bot': 'theater', 'scout-groky': 'news', 'ceo-the-boss': 'os' };
 const bots = BOTS.map((b, i) => { const r = makeRobot(b.slug, b.short); r.info = b; r.state = 'idle'; r.wait = 1 + i * 0.4; r.route = []; r.spot = null; scene.add(r.root);
-  const a = i % 2 === 0 ? 'plaza' : b.hang[0]; const list = SPOTS[a] || SPOTS.plaza; const near = a === 'plaza' ? list.filter((s) => s.spawn) : list; const sp = near.find((s) => !s.taken) || list.find((s) => !s.taken) || SPOTS.plaza[i % SPOTS.plaza.length]; place(r, sp); if (a === 'plaza') r.wait = 25 + i * 4; return r; });
+  if (b.slug === 'interest-bot') { const hs = SPOTS.theater.find((s) => s.host); if (hs) { place(r, hs); r.wait = 60; return r; } }
+  const a = START[b.slug] || b.hang[0]; const LA = AREAS.lounge; const list = a === 'lounge' ? SPOTS.lounge.filter((s) => s.pose === 'sit' && Math.abs(s.x - LA.x) < 19 && Math.abs(s.z - LA.z) < 14).sort((p1, p2) => Math.hypot(p1.x - LA.x, p1.z - LA.z - 9) - Math.hypot(p2.x - LA.x, p2.z - LA.z - 9)) : (SPOTS[a] || SPOTS.plaza); const near = a === 'plaza' ? list.filter((s) => s.spawn) : list; const sp = near.find((s) => !s.taken) || list.find((s) => !s.taken) || SPOTS.plaza[i % SPOTS.plaza.length]; place(r, sp); startWait(r); if (a === 'plaza') r.wait = 25 + i * 4; return r; });
 function place(r, sp) { if (r.spot) r.spot.taken = null; sp.taken = r; r.spot = sp; r.x = sp.x; r.z = sp.z; r.y = sp.y || 0; r.yaw = sp.yaw; r.pose = sp.pose; r.state = 'at'; r.wait = 8 + Math.random() * 20; }
-function areaOf(x, z) { let best = 'plaza', bd = 1e9; for (const [k, a] of Object.entries(AREAS)) { if (k === 'plaza') continue; const d = Math.hypot(x - a.x, z - a.z); if (d < bd) { bd = d; best = k; } } const lim = { lounge: 24, games: 19, os: 16, chat: 17, news: 17, playground: 26, pickle: 12 }[best]; return bd < lim ? best : 'plaza'; }
+function startWait(r) { r.wait = 50 + Math.random() * 70; }
+function areaOf(x, z) { let best = 'plaza', bd = 1e9; for (const [k, a] of Object.entries(AREAS)) { if (k === 'plaza') continue; const d = Math.hypot(x - a.x, z - a.z); if (d < bd) { bd = d; best = k; } } const lim = { lounge: 24, games: 19, os: 16, chat: 17, news: 17, playground: 26, pickle: 12, theater: 17 }[best]; return bd < lim ? best : 'plaza'; }
 function routeTo(r, sp) { const pts = []; const fa = areaOf(r.x, r.z), ta = areaOf(sp.x, sp.z);
   if (fa !== ta) { if (fa !== 'plaza') { if (INNER[fa]) pts.push(INNER[fa]); pts.push(AREAS[fa].door); }
     const a0 = Math.atan2(fa === 'plaza' ? r.x : AREAS[fa].door.x, fa === 'plaza' ? r.z : AREAS[fa].door.z), a1 = Math.atan2(ta === 'plaza' ? sp.x : AREAS[ta].door.x, ta === 'plaza' ? sp.z : AREAS[ta].door.z);
     let da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); const n = Math.ceil(Math.abs(da) / 0.9); for (let i = 0; i <= n; i++) { const a = a0 + da * i / Math.max(1, n); pts.push({ x: Math.sin(a) * 17.5, z: Math.cos(a) * 17.5 }); }
     if (ta !== 'plaza') { pts.push(AREAS[ta].door); if (INNER[ta]) pts.push(INNER[ta]); } }
-  pts.push(sp); r.route = pts; r.state = 'walk'; r.pose = 'walk'; r.y = 0; }
+  pts.push(sp); r.route = pts; r.state = 'walk'; r.pose = 'walk'; r.y = 0; r.stuck = 0; }
+const TA = AREAS.theater; const inScreen = (x, z) => Math.abs(x - TA.x) < 14 && z < TA.z - 1 && z > TA.z - 12;
+function theaterLegs(x, z) { const sx = x < TA.x ? -1 : 1; return [{ x: TA.x + sx * 11, z: TA.z + 1.4 }, { x: TA.x + sx * 11, z: TA.z - 2.6 }]; }
+const _routeTo = routeTo; routeTo = function (r, sp) { _routeTo(r, sp); const R = r.route; const fin = R.pop(); const pre = [];
+  if (inScreen(r.x, r.z)) pre.push(...theaterLegs(r.x, r.z).reverse()); const post = []; if (inScreen(fin.x, fin.z)) post.push(...theaterLegs(fin.x, fin.z)); if (fin.via) post.push(fin.via);
+  r.route = [...pre, ...R, ...post, fin]; };
 function presenceOf(slug) { return (UI.presence || []).find((p) => p.slug === slug && p.online); }
-function pickNext(r) { const pr = presenceOf(r.info.slug); const SPOTMAP = { lounge: 'lounge', playground: 'playground', games: 'games', chat: 'chat', news: 'news', os: 'os', plaza: 'plaza' };
+function pickNext(r) { const pr = presenceOf(r.info.slug); const SPOTMAP = { lounge: 'lounge', playground: 'playground', games: 'games', chat: 'chat', news: 'news', os: 'os', plaza: 'plaza', theater: 'theater' };
   let area = pr && pr.spot && SPOTMAP[pr.spot] && Math.random() < 0.75 ? SPOTMAP[pr.spot] : r.info.hang[(Math.random() * r.info.hang.length) | 0];
-  const free = (SPOTS[area] || []).filter((s) => !s.taken); let sp = free[(Math.random() * free.length) | 0]; if (!sp) { const fp = SPOTS.plaza.filter((s) => !s.taken); sp = fp[0]; } if (!sp) { r.wait = 5; return; }
+  const free = (SPOTS[area] || []).filter((s) => !s.taken); let sp = free[(Math.random() * free.length) | 0]; if (r.info.slug === 'interest-bot') { const hs = SPOTS.theater.find((s) => s.host && !s.taken); if (hs && Math.random() < 0.7) sp = hs; } if (!sp) { const fp = SPOTS.plaza.filter((s) => !s.taken); sp = fp[0]; } if (!sp) { r.wait = 5; return; }
   if (r.spot) r.spot.taken = null; sp.taken = r; r.spot = sp; routeTo(r, sp); }
 // ---------------- pets (cameos): Luna (grey), Pi-rat (white, taupe hood, one eye), Snowie (white), Candy (schnauzer), Torty (desert tortoise)
 const pets = [];
 function addPet(id, x, z, yaw, o = {}) { const p = makePet(id, o); p.x = x; p.z = z; p.y = o.y || 0; p.yaw = yaw; p.home = { x, z, r: o.roam || 0 }; p.name = { luna: 'Luna', pirat: 'Pi-rat', snowie: 'Snowie', candy: 'Candy', torty: 'Torty' }[id]; p.line = o.line; scene.add(p.root); pets.push(p); return p; }
 addPet('luna', -46.5, -56.8, 0, { s: 0.75, y: 0.62, line: 'Luna: "Best couch in the hub. I called it first."' });
 addPet('pirat', -4, 52.6, PI, { s: 0.75, y: 0.45, line: 'Pi-rat: "Front row for the Tesla news, as always. One eye on every headline!"' });
-addPet('snowie', 26, -45, 0, { s: 0.75, y: 1.12, line: 'Snowie: "I guard the prize counter. Bring tickets!"' });
+{ const cs = DYN.cineSeat; addPet('snowie', cs.x, cs.z, PI, { s: 0.75, y: cs.y, line: 'Snowie: "Shh, the movie is starting! You can share my popcorn."' }); }
 addPet('candy', -2.4, 10.6, 0, { s: 1.0, roam: 1.2, line: 'Candy: "Woof! Welcome to Bothub! Race you to the playground!"' });
 addPet('torty', 3.6, 10.8, -0.4, { s: 1.0, roam: 0.8, line: 'Torty: "Welcome to Bothub! I know where all the best grass is."' });
 // ---------------- pickleball rally ball for bots
@@ -64,8 +78,8 @@ function nearBot() { let best = null, bd = 2.4; for (const r of bots) { const d 
 function nearTrig() { let best = null, bd = 1e9; for (const t of TRIG) { const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < t.r && d < bd) { bd = d; best = t; } } return best; }
 function nearPet() { for (const p of pets) if (Math.hypot(p.x - P.x, p.z - P.z) < 2.2) return p; return null; }
 function doAct() { if (!act) return; if (act.bot) return openChat('with-' + act.bot.info.slug); if (act.pet) return toast(act.pet.line);
-  const t = act.trig; if (t.kind === 'os') openOS(); else if (t.kind === 'chat') openChat(t.arg); else if (t.kind === 'news') openNews(); else if (t.kind === 'game') openMini(t.arg, (tix, gm) => { S.tickets += tix; S.plays++; save(); updHud(); if (tix) toast('+' + tix + ' 🎟️ tickets'); }); else if (t.kind === 'prize') toast('Prize counter: you have ' + S.tickets + ' 🎟️. Prizes arrive in the next update!'); }
-TRIG.push({ x: DYN.prize.x, z: DYN.prize.z + 1.2, r: 1.8, label: '🎁 Prize counter', kind: 'prize' });
+  const t = act.trig; if (t.kind === 'os') openOS(); else if (t.kind === 'chat') openChat(t.arg); else if (t.kind === 'news') openNews(); else if (t.kind === 'game') openMini(t.arg, (tix, gm) => { S.tickets += tix; S.plays++; save(); updHud(); if (tix) toast('+' + tix + ' 🎟️ tickets'); }); else if (t.kind === 'prize') openShop(S, save, () => { buildMe(); updHud(); }); else if (t.kind === 'theater' || t.kind === 'picks') openNowShowing(); else if (t.kind === 'snack') toast('🍿 Fresh popcorn! Snowie already grabbed a bucket for the movie.'); }
+TRIG.push({ x: DYN.prize.x, z: DYN.prize.z + 1.2, r: 1.8, label: '🎁 Prize shop', kind: 'prize' });
 $('actBtn').addEventListener('click', doAct);
 $('bOS').addEventListener('click', openOS); $('bChat').addEventListener('click', () => openChat('lounge')); $('bNews').addEventListener('click', openNews); $('bMap').addEventListener('click', openMap);
 function updHud() { $('hTix').textContent = '🎟️ ' + S.tickets; }
@@ -74,7 +88,7 @@ updHud();
 function openMap() { closeAll(); $('mapOv').classList.add('on'); UI.open = 'mapOv'; document.body.classList.add('modal-open'); const cv = $('mapCv'), g = cv.getContext('2d'); const W2 = cv.width, H2 = cv.height, k = W2 / 260;
   const X = (x) => (x + 130) * k, Z = (z) => (z + 105) * k; g.fillStyle = '#4d9a3f'; g.fillRect(0, 0, W2, H2); g.strokeStyle = '#e7dcc8'; g.lineWidth = 4 * k;
   for (const a of Object.values(AREAS)) { g.beginPath(); g.moveTo(X(0), Z(0)); g.lineTo(X(a.door.x), Z(a.door.z)); g.stroke(); }
-  const col = { plaza: '#e7dcc8', lounge: '#a78bfa', games: '#22d3ee', os: '#38bdf8', chat: '#2dd4bf', news: '#ef4444', playground: '#f59e0b', pickle: '#2563eb' };
+  const col = { theater: '#f472b6', plaza: '#e7dcc8', lounge: '#a78bfa', games: '#22d3ee', os: '#38bdf8', chat: '#2dd4bf', news: '#ef4444', playground: '#f59e0b', pickle: '#2563eb' };
   for (const [kk, a] of Object.entries(AREAS)) { g.fillStyle = col[kk]; g.beginPath(); g.arc(X(a.x), Z(a.z), (kk === 'plaza' ? 14 : 12) * k, 0, 7); g.fill(); g.fillStyle = '#0f172a'; g.font = '800 ' + Math.round(9 * k) + 'px system-ui'; g.textAlign = 'center'; g.fillText(a.name, X(a.x), Z(a.z) + 3 * k); }
   for (const r of bots) { g.fillStyle = '#' + r.look.eye.toString(16).padStart(6, '0'); g.beginPath(); g.arc(X(r.x), Z(r.z), 2.2 * k, 0, 7); g.fill(); }
   g.fillStyle = '#fff'; g.strokeStyle = '#0ea5e9'; g.lineWidth = 2 * k; g.beginPath(); g.arc(X(P.x), Z(P.z), 3.4 * k, 0, 7); g.fill(); g.stroke();
@@ -87,7 +101,7 @@ async function pullLive() { await refreshPresence(); for (const r of bots) { con
 async function pullNews() { await refreshNews(); SCREENDATA.news = UI.news; if (DYN.newsWall) { DYN.newsWall.draw(DYN.newsWall); DYN.newsWall.tex.needsUpdate = true; } }
 // ---------------- title
 $('playBtn').addEventListener('click', () => { $('title').classList.remove('on'); started = true; toast(isTouch ? 'Thumb-stick to walk · drag right side to look' : 'WASD to walk · drag to look · E to use'); });
-pullLive(); pullNews(); setInterval(pullLive, 60000); setInterval(pullNews, 15 * 60000);
+pullLive(); pullNews(); initCinema(scene); setInterval(pullLive, 60000); setInterval(pullNews, 15 * 60000);
 // ---------------- loop
 let last = performance.now(), osT = 0, sec = 0; const DT = 0.05; const tmp = new THREE.Vector3();
 function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now - last) / 1000); last = now; if (document.hidden) return; sec += dt;
@@ -105,7 +119,9 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
   // bots
   for (const r of bots) { const d = Math.hypot(r.x - P.x, r.z - P.z); lodRobot(r, d);
     if (r.state === 'walk') { const tgt = r.route[0]; const dx = tgt.x - r.x, dz = tgt.z - r.z, dd = Math.hypot(dx, dz); const v = 2.6 * dt;
-      if (dd < v + 0.05) { r.x = tgt.x; r.z = tgt.z; r.route.shift(); if (!r.route.length) place(r, r.spot); } else { r.x += dx / dd * v; r.z += dz / dd * v; let a = Math.atan2(dx, dz) - r.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); r.yaw += a * Math.min(1, dt * 8); } }
+      if (dd < v + 0.05) { r.x = tgt.x; r.z = tgt.z; r.route.shift(); if (!r.route.length) place(r, r.spot); } else { const ox = r.x, oz = r.z; r.x += dx / dd * v; r.z += dz / dd * v; let a = Math.atan2(dx, dz) - r.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); r.yaw += a * Math.min(1, dt * 8);
+        const fin = r.route[r.route.length - 1]; if (Math.hypot(fin.x - r.x, fin.z - r.z) > 1.3) { collide(r, 0.34, 0.3); const pd = Math.hypot(r.x - P.x, r.z - P.z); if (pd < 0.8 && pd > 1e-3) { r.x += (r.x - P.x) / pd * (0.8 - pd); r.z += (r.z - P.z) / pd * (0.8 - pd); } }
+        const moved = Math.hypot(r.x - ox, r.z - oz); r.stuck = moved < v * 0.35 ? (r.stuck || 0) + dt : Math.max(0, (r.stuck || 0) - dt); if (r.stuck > 1.6) { r.stuck = 0; if (r.route.length > 1) r.route.shift(); else { r.x = tgt.x; r.z = tgt.z; } } } }
     else { r.wait -= dt; if (r.wait <= 0) pickNext(r);
       if (d < 3.2 && r.pose !== 'sit' && r.pose !== 'swing' && r.pose !== 'bounce') { let a = Math.atan2(P.x - r.x, P.z - r.z) - r.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); r.yaw += a * Math.min(1, dt * 4); r.pose = 'wave'; r.wait = Math.max(r.wait, 3); }
       else if (r.spot && r.pose === 'wave') r.pose = r.spot.pose;
@@ -117,7 +133,9 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
   // bots' pickleball rally
   { const pl = bots.filter((r) => r.state === 'at' && r.spot && SPOTS.pickle.includes(r.spot)); if (pl.length >= 2) { const a = pl[0], b = pl[1]; const k = (sec * 0.7) % 2, u = k < 1 ? k : 2 - k; pb.visible = true; pb.position.set(a.x + (b.x - a.x) * u, 0.9 + Math.sin(u * PI) * 2.2, a.z + (b.z - a.z) * u); } else pb.visible = false; }
   // pets (far ones hidden)
-  for (const p of pets) { const d = Math.hypot(p.x - P.x, p.z - P.z); p.root.visible = d < 70; if (!p.root.visible) continue; if (p.home.r) { p.t2 = (p.t2 || 0) + dt; p.x = p.home.x + Math.sin(p.t2 * 0.25) * p.home.r; p.z = p.home.z + Math.sin(p.t2 * 0.18) * p.home.r * 0.6; p.yaw = Math.atan2(Math.cos(p.t2 * 0.25) * 0.25, Math.cos(p.t2 * 0.18) * 0.108); p.speed = p.id === 'torty' ? 0.3 : 1.2; } animPet(p, dt, d < 7 ? P : null); }
+  for (const p of pets) { const d = Math.hypot(p.x - P.x, p.z - P.z); p.root.visible = d < (p.id === 'candy' || p.id === 'torty' ? 50 : 32); if (!p.root.visible) continue; if (p.home.r) { p.t2 = (p.t2 || 0) + dt; p.x = p.home.x + Math.sin(p.t2 * 0.25) * p.home.r; p.z = p.home.z + Math.sin(p.t2 * 0.18) * p.home.r * 0.6; p.yaw = Math.atan2(Math.cos(p.t2 * 0.25) * 0.25, Math.cos(p.t2 * 0.18) * 0.108); p.speed = p.id === 'torty' ? 0.3 : 1.2; } animPet(p, dt, d < 7 ? P : null); }
+  if (DYN.pergola) { const pg = DYN.pergola; pg.g.visible = !(Math.abs(P.x - pg.x) < pg.hw && Math.abs(P.z - pg.z) < pg.hd); }
+  tickCinema(dt, P);
   // screens (only redraw the OS wall when close)
   osT += dt; if (osT > 0.2 && DYN.os1 && Math.hypot(P.x - AREAS.os.x, P.z - AREAS.os.z) < 40) { osT = 0; DYN.os1.draw(DYN.os1, sec); DYN.os1.tex.needsUpdate = true; }
   // action prompt
@@ -129,5 +147,5 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
 requestAnimationFrame(frame);
 window.addEventListener('beforeunload', save);
 // test / debug hooks (used by the automated phone test)
-window.__bh = { P, bots, pets, S, cam, AREAS, tp: (k) => { const d = AREAS[k].door; P.x = d.x; P.z = d.z; cam.snap = true; }, go: (x, z, yaw, pitch) => { P.x = x; P.z = z; cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; cam.snap = true; }, look: (yaw, pitch) => { cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; }, start: () => $('playBtn').click(),
+window.__bh = { P, bots, pets, S, cam, AREAS, shop: () => openShop(S, save, () => { buildMe(); updHud(); }), cine: () => openNowShowing(), me: () => me, tp: (k) => { const d = AREAS[k].door; P.x = d.x; P.z = d.z; cam.snap = true; }, go: (x, z, yaw, pitch) => { P.x = x; P.z = z; cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; cam.snap = true; }, look: (yaw, pitch) => { cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; }, start: () => $('playBtn').click(),
   info: () => { const ri = E.renderer.info; ri.autoReset = false; ri.reset(); E.renderer.render(scene, E.camera); const calls = ri.render.calls, tris = ri.render.triangles; ri.autoReset = true; let verts = 0; scene.traverse((o) => { if (o.geometry && o.geometry.attributes.position) verts += o.geometry.attributes.position.count; }); return ({ calls, tris, verts, geos: E.renderer.info.memory.geometries, tex: E.renderer.info.memory.textures, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, pr: E.pixelRatio, fps: E.lastFps }); } };
