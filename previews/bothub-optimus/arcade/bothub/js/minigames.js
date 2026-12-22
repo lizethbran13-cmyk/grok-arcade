@@ -20,27 +20,61 @@ function txt(s, x, y, size = 22, col = '#fff', al = 'center', wt = 900) { g.font
 function rr(x, y, w, h, r, col) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 function moveX(cur, speed, dt) { if (input.x != null) return cur + Math.max(-speed * dt, Math.min(speed * dt, input.x - cur)); return cur + ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * speed * dt; }
 function overlay(a, b, c) { rr(30, 190, 300, 170, 20, 'rgba(2,6,23,.88)'); txt(a, 180, 240, 30, '#fde047'); txt(b, 180, 285, 18, '#e2e8f0', 'center', 700); txt(c, 180, 325, 16, '#86efac', 'center', 700); }
-// ------------------------------------------------ PICKLE DINK: dink rally vs Gamer Grok, to 11 win by 2
-function dink() { const S = { title: '🏓 Pickle Dink', help: 'Drag (or ← →) to move your paddle. The ball must bounce once before you hit it. First to 11, win by 2!', me: 180, cpu: 180, you: 0, bot: 0, tickets: 0, state: 'serve', t: 0, ball: null, msg: 'Tap to serve', serveMe: true, rally: 0 };
-  const NET = 270, YME = 470, YCPU = 70;
-  function launch(fromMe, x) { const tx = R(60, 300); const ty = fromMe ? R(140, 210) : R(330, 400); S.ball = { x0: x, y0: fromMe ? YME : YCPU, x1: tx, y1: ty, t: 0, dur: R(1.0, 1.25) - Math.min(0.35, S.rally * 0.02), phase: 'air', toMe: !fromMe }; }
-  S.step = (dt) => { S.t += dt; S.me = Math.max(30, Math.min(330, moveX(S.me, 420, dt)));
-    if (S.state === 'serve') { if (S.serveMe ? input.tap : S.t > 1.2) { S.state = 'play'; S.rally = 0; launch(S.serveMe, S.serveMe ? S.me : S.cpu); } return; }
+// ------------------------------------------------ PICKLE DINK: dink rally vs Gamer Grok, to 11 win by 2 (physics rework)
+// Real velocity physics: capped ball speed, paddle hits send the ball where you aim (offset + paddle motion), side walls bounce,
+// the ball always stays inside the court, and it must bounce once on a side before that side may hit it.
+function dink() { const S = { title: '🏓 Pickle Dink', help: 'Drag (or ← →) to move your paddle. Hit the ball after it bounces on your side. Hit near the paddle edge or move while hitting to aim. First to 11, win by 2!', me: 180, cpu: 180, meV: 0, cpuT: 180, you: 0, bot: 0, tickets: 0, state: 'serve', t: 0, b: null, msg: '', msgT: 0, serveMe: true, rally: 0, trail: [] };
+  const NET = 270, YME = 470, YCPU = 70, L = 30, Rr = 330, TOP = 44, BOT = 500, BR = 8;
+  const say = (m) => { S.msg = m; S.msgT = 1.3; };
+  function serve() { S.state = 'serve'; S.t = 0; S.rally = 0; S.b = null; }
+  function launch(fromMe, x) { const b = { x, y: fromMe ? YME - 14 : YCPU + 14, vx: 0, vy: 0, bounced: false, hitter: fromMe ? 'me' : 'cpu', air: 0, volleyLock: false };
+    const tx = R(80, 280), ty = fromMe ? R(150, 200) : R(340, 395); const T = 1.05; b.vx = (tx - b.x) / T; b.vy = (ty - b.y) / T; b.tx = tx; b.ty = ty; S.b = b; S.state = 'play'; }
+  function speedCap(b) { const sp = Math.hypot(b.vx, b.vy), mx = 330 + Math.min(90, S.rally * 6), mn = 150; if (sp > mx) { b.vx *= mx / sp; b.vy *= mx / sp; } else if (sp < mn && sp > 0) { b.vx *= mn / sp; b.vy *= mn / sp; } }
+  function point(who, why) { if (who === 'me') { S.you++; S.tickets += 1; } else S.bot++; say(why + ' · ' + (who === 'me' ? 'Your point!' : 'Gamer Grok scores'));
+    S.serveMe = who === 'me'; const win = (S.you >= 11 || S.bot >= 11) && Math.abs(S.you - S.bot) >= 2;
+    if (win) { S.state = 'over'; S.won = S.you > S.bot; if (S.won) S.tickets += 10; S.t = 0; S.b = null; } else { S.state = 'pause'; S.t = 0; S.b = null; } }
+  function hit(b, who, pad, padV) { const off = Math.max(-1, Math.min(1, (b.x - pad) / 38)); const target = 180 + off * 120 + Math.max(-40, Math.min(40, padV * 0.12)) + R(-14, 14);
+    const tx = Math.max(L + 16, Math.min(Rr - 16, target)); const ty = who === 'me' ? R(135, 205) : R(335, 405); const T = Math.max(0.72, 1.0 - S.rally * 0.015);
+    b.vx = (tx - b.x) / T; b.vy = (ty - b.y) / T; speedCap(b); b.hitter = who; b.bounced = false; b.air = 1; S.rally++; }
+  S.step = (dt) => { S.t += dt; if (S.msgT > 0) S.msgT -= dt;
+    const om = S.me; S.me = Math.max(L + 20, Math.min(Rr - 20, moveX(S.me, 380, dt))); S.meV = (S.me - om) / Math.max(dt, 1e-3);
+    if (S.state === 'serve') { if (S.serveMe ? input.tap : S.t > 1.1) launch(S.serveMe, S.serveMe ? S.me : S.cpu); return; }
+    if (S.state === 'pause') { if (S.t > 1.3) serve(); return; }
     if (S.state === 'over') { if (input.tap && S.t > 1) closeMini(); return; }
-    const b = S.ball; b.t += dt / b.dur; // first the arc to the bounce point, then a short hop to the hitter's line
-    if (b.phase === 'air' && b.t >= 1) { b.phase = 'hop'; b.t = 0; b.x0 = b.x1; b.y0 = b.y1; b.x1 = b.x1 + R(-30, 30); b.y1 = b.toMe ? YME : YCPU; b.dur = 0.55; }
-    else if (b.phase === 'hop' && b.t >= 1) { const hx = b.x1; const pad = b.toMe ? S.me : S.cpu; if (Math.abs(hx - pad) < 40) { S.rally++; const off = (hx - pad) / 40; launch(!b.toMe, hx); S.ball.x1 = Math.max(40, Math.min(320, S.ball.x1 + off * 70)); }
-      else { if (b.toMe) S.bot++; else { S.you++; S.tickets += 1; } S.serveMe = !b.toMe ? true : false; S.state = 'serve'; S.t = 0; S.ball = null;
-        const win = (S.you >= 11 || S.bot >= 11) && Math.abs(S.you - S.bot) >= 2; if (win) { S.state = 'over'; S.won = S.you > S.bot; if (S.won) S.tickets += 10; } } }
-    if (S.ball && !S.ball.toMe) { const bx = S.ball.phase === 'hop' ? S.ball.x1 : S.ball.x1; S.cpu += Math.max(-170 * dt, Math.min(170 * dt, bx + Math.sin(S.t * 3) * 18 - S.cpu)); } };
+    const b = S.b; b.air = Math.max(0, b.air - dt * 1.6);
+    // sub-steps so a fast ball never tunnels through paddles or walls
+    const n = 3, h = dt / n;
+    for (let k = 0; k < n && S.b; k++) { b.x += b.vx * h; b.y += b.vy * h;
+      if (b.x < L + BR) { b.x = L + BR; b.vx = Math.abs(b.vx) * 0.92; } else if (b.x > Rr - BR) { b.x = Rr - BR; b.vx = -Math.abs(b.vx) * 0.92; }
+      // bounce once it reaches its landing spot (only before the first bounce of this shot)
+      if (!b.bounced && ((b.vy > 0 && b.y >= b.ty) || (b.vy < 0 && b.y <= b.ty))) { b.bounced = true; b.air = 0.6; b.vy *= 0.82; b.vx *= 0.9; }
+      // player paddle
+      if (b.vy > 0 && b.y >= YME - 12 && b.y <= YME + 10 && Math.abs(b.x - S.me) < 40) {
+        if (!b.bounced && b.hitter === 'cpu') { point('bot', 'Volley before the bounce'); break; }
+        hit(b, 'me', S.me, S.meV); b.y = YME - 12; }
+      // cpu paddle
+      else if (b.vy < 0 && b.y <= YCPU + 12 && b.y >= YCPU - 10 && Math.abs(b.x - S.cpu) < 38) {
+        if (!b.bounced && b.hitter === 'me') { point('me', 'Gamer Grok volleyed too early'); break; }
+        if (Math.random() < Math.min(0.3, 0.05 + S.rally * 0.02)) { /* whiff sometimes so rallies end fairly */ b.y = YCPU - 30; }
+        else { hit(b, 'cpu', S.cpu, 0); b.y = YCPU + 12; } }
+      if (b.y > BOT + 6) { if (b.hitter === 'cpu' && !b.bounced) point('me', 'Out!'); else if (b.hitter === 'cpu') point('me', 'Winner!'); else point('bot', 'You missed'); break; }
+      if (b.y < TOP - 6) { if (b.hitter === 'me' && !b.bounced) point('bot', 'Out!'); else if (b.hitter === 'me') point('bot', 'Gamer Grok missed'); else point('me', 'Winner!'); break; }
+    }
+    // cpu movement: tracks the ball when it comes to its side, with limited speed and a small reaction lag
+    if (S.b) { const bb = S.b; const want = bb.vy < 0 ? bb.x + bb.vx * 0.25 : 180 + (bb.x - 180) * 0.3; S.cpuT += (want - S.cpuT) * Math.min(1, dt * 6);
+      const v = 175 + Math.min(60, S.rally * 4); S.cpu += Math.max(-v * dt, Math.min(v * dt, S.cpuT - S.cpu)); S.cpu = Math.max(L + 20, Math.min(Rr - 20, S.cpu)); }
+  };
   S.draw = () => { g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, W, H); rr(20, 40, 320, 460, 6, '#15803d'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(20, 40, 320, 460); g.beginPath(); g.moveTo(20, NET - 60); g.lineTo(340, NET - 60); g.moveTo(20, NET + 60); g.lineTo(340, NET + 60); g.moveTo(180, 40); g.lineTo(180, NET - 60); g.moveTo(180, NET + 60); g.lineTo(180, 500); g.stroke();
     g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(20, NET - 60, 320, 120); txt('KITCHEN', 180, NET - 30, 12, 'rgba(255,255,255,.5)'); txt('KITCHEN', 180, NET + 42, 12, 'rgba(255,255,255,.5)');
     rr(10, NET - 4, 340, 8, 3, '#111827');
     rr(S.cpu - 36, YCPU - 8, 72, 14, 7, '#7c3aed'); txt('🤖', S.cpu, YCPU - 14, 22); rr(S.me - 36, YME - 6, 72, 14, 7, '#0ea5e9'); txt('David', S.me, YME + 30, 13, '#e0f2fe');
-    const b = S.ball; if (b) { const k = Math.min(1, b.t); const x = b.x0 + (b.x1 - b.x0) * k, y = b.y0 + (b.y1 - b.y0) * k; const h = (b.phase === 'air' ? 60 : 22) * Math.sin(Math.PI * k);
-      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y + 4, 8, 4, 0, 0, 7); g.fill(); g.fillStyle = '#e6ff3b'; g.beginPath(); g.arc(x, y - h, 8 + h * 0.06, 0, 7); g.fill(); g.fillStyle = '#a3b800'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x - 3 + (i % 2) * 6, y - h - 3 + (i >> 1) * 6, 1.3, 0, 7); g.fill(); } }
+    const b = S.b; if (b) { const hgt = 26 * b.air + (b.bounced ? 0 : 10);
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(b.x, b.y + 4, 8, 4, 0, 0, 7); g.fill(); g.fillStyle = '#e6ff3b'; g.beginPath(); g.arc(b.x, b.y - hgt, 8, 0, 7); g.fill(); g.fillStyle = '#a3b800'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(b.x - 3 + (i % 2) * 6, b.y - hgt - 3 + (i >> 1) * 6, 1.3, 0, 7); g.fill(); }
+      if (b.bounced && b.vy > 0) { g.strokeStyle = 'rgba(230,255,59,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y + 4, 12, 0, 7); g.stroke(); } }
     txt('You ' + S.you + '  —  ' + S.bot + ' Gamer Grok', 180, 28, 18, '#fde047');
     if (S.state === 'serve') txt(S.serveMe ? 'Tap to serve' : 'Gamer Grok serves…', 180, 300, 18, '#fff');
+    if (S.state === 'pause') txt('Next serve', 180, 300, 16, '#fff');
+    if (S.msgT > 0 && S.state !== 'over') txt(S.msg, 180, 250, 16, '#fef08a');
     if (S.state === 'over') overlay(S.won ? 'YOU WIN! 🏆' : 'Gamer Grok wins', S.you + ' – ' + S.bot + ' · +' + S.tickets + ' 🎟️', 'Tap to go back'); };
   return S; }
 // ------------------------------------------------ BOT STACK: stack robot parts as high as you can
@@ -76,4 +110,23 @@ function keys() { const S = { title: '🔑 Key Courier', help: 'NEW bonus cabine
     txt('🔑 ' + S.score, 20, 34, 20, '#fde047', 'left'); txt('❤️'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, 3 - S.lives)), 340, 34, 18, '#fff', 'right'); txt('Repairs: ' + S.repairs, 180, 34, 14, '#fecaca');
     if (S.state === 'over') overlay('OUT OF LIVES', S.score + ' keys · ' + S.repairs + ' repairs (−' + S.repairs * 2 + ' 🎟️)', 'Net +' + S.tickets + ' 🎟️ · tap to go back'); };
   return S; }
-const GAMES = { dink, stack, keys };
+// ------------------------------------------------ ORBIT DEFENDER (NEW bonus cabinet, Optimus Land update)
+function orbit() { const S = { title: '🛰️ Orbit Defender', help: 'NEW bonus cabinet! Drag (or ← →) to slide the satellite around its orbit. Catch the energy orbs (+1) and dodge the space rocks: each hit costs a shield (−1) and a 2 🎟️ repair. First to lose 3 shields ends the run.', a: Math.PI / 2, score: 0, lives: 3, tickets: 0, repairs: 0, items: [], t: 0, spawn: 0, state: 'play', hurt: 0 };
+  const CX = 180, CY = 290, RO = 150;
+  S.step = (dt) => { S.t += dt; if (S.state === 'over') { if (input.tap && S.t > 0.8) closeMini(); return; }
+    if (input.x != null) { const d = input.x - S.lastX; if (S.lastX != null && Math.abs(d) < 80) S.a += d * 0.012; S.lastX = input.x; } else S.lastX = null;
+    S.a += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 2.4 * dt;
+    S.spawn -= dt; if (S.spawn <= 0) { S.spawn = Math.max(0.35, 0.95 - S.t * 0.01); const an = R(0, Math.PI * 2), rock = Math.random() < 0.38; S.items.push({ x: CX + Math.cos(an) * 10, y: CY + Math.sin(an) * 10, vx: Math.cos(an) * R(70, 110) * (1 + S.t / 40), vy: Math.sin(an) * R(70, 110) * (1 + S.t / 40), rock }); }
+    const sx = CX + Math.cos(S.a) * RO, sy = CY + Math.sin(S.a) * RO;
+    for (const it of S.items) { it.x += it.vx * dt; it.y += it.vy * dt; if (!it.gone && Math.hypot(it.x - sx, it.y - sy) < 26) { it.gone = true; if (it.rock) { S.lives--; S.repairs++; S.hurt = 0.5; if (S.lives <= 0) { S.state = 'over'; S.t = 0; S.tickets = Math.max(0, S.score + Math.floor(S.score / 3) - S.repairs * 2); } } else { S.score++; if (S.score % 5 === 0) S.tickets++; } } }
+    S.items = S.items.filter((i) => !i.gone && Math.hypot(i.x - CX, i.y - CY) < RO + 60); if (S.hurt) S.hurt = Math.max(0, S.hurt - dt); };
+  S.draw = () => { const gr = g.createRadialGradient(CX, CY, 10, CX, CY, 330); gr.addColorStop(0, '#312e81'); gr.addColorStop(1, '#020617'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.2 + (i % 3) * 0.2) + ')'; g.fillRect((i * 89) % W, (i * 47) % H, 2, 2); }
+    g.fillStyle = '#0ea5e9'; g.beginPath(); g.arc(CX, CY, 34, 0, 7); g.fill(); g.fillStyle = '#22c55e'; g.beginPath(); g.arc(CX - 8, CY - 4, 12, 0, 7); g.fill(); g.beginPath(); g.arc(CX + 12, CY + 8, 9, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(167,139,250,.5)'; g.lineWidth = 2; g.setLineDash([8, 8]); g.beginPath(); g.arc(CX, CY, RO, 0, 7); g.stroke(); g.setLineDash([]);
+    for (const it of S.items) txt(it.rock ? '🪨' : '⚡', it.x, it.y, 26);
+    const sx = CX + Math.cos(S.a) * RO, sy = CY + Math.sin(S.a) * RO; g.save(); g.translate(sx, sy); g.rotate(S.a); rr(-14, -9, 28, 18, 5, S.hurt ? '#ef4444' : '#e2e8f0'); rr(-30, -4, 14, 8, 2, '#38bdf8'); rr(16, -4, 14, 8, 2, '#38bdf8'); g.restore();
+    txt('⚡ ' + S.score, 20, 34, 20, '#fde047', 'left'); txt('🛡️'.repeat(Math.max(0, S.lives)), 340, 34, 18, '#fff', 'right'); txt('Repairs: ' + S.repairs, 180, 34, 14, '#fecaca');
+    if (S.state === 'over') overlay('SHIELDS DOWN', S.score + ' orbs · ' + S.repairs + ' repairs (−' + S.repairs * 2 + ' 🎟️)', 'Net +' + S.tickets + ' 🎟️ · tap to go back'); };
+  return S; }
+const GAMES = { dink, stack, keys, orbit };

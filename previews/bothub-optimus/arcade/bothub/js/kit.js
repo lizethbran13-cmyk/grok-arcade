@@ -58,7 +58,7 @@ export function solidC(x, z, w, d, y1 = 3, g = null, tag = null) { return solid(
 const on = (b) => !b.off && (!b.g || b.g.visible);
 // push a circle out of all boxes; returns the hardest hit (penetration) and its box
 export function collide(p, r, y = 0.5) { let hit = null, hd = 0;
-  for (let k = 0; k < 2; k++) for (const b of COL.boxes) { if (!on(b) || y > b.y1 || y + 1 < b.y0) continue; if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+  for (let k = 0; k < 2; k++) for (const b of COL.boxes) { if (b.camOnly || !on(b) || y > b.y1 || y + 1 < b.y0) continue; if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1)); let dx = p.x - cx, dz = p.z - cz; let d = Math.hypot(dx, dz);
     if (d >= r) continue; let pen;
     if (d < 1e-5) { const l = p.x - b.x0, rr = b.x1 - p.x, t = p.z - b.z0, bb = b.z1 - p.z, m = Math.min(l, rr, t, bb);

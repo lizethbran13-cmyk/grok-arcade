@@ -94,3 +94,9 @@ body.modal-open #hud,body.modal-open #actBtn,body.modal-open #touch{display:none
 .sitem{background:#111827;border:1px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .sitem.on{border-color:#22d3ee;box-shadow:0 0 0 2px #22d3ee55}.sitem .se{font-size:30px}.sitem small{color:#94a3b8;text-transform:capitalize}
 .sitem button[disabled]{opacity:.45}
+
+/* Optimus Land preview: flight HUD */
+#flyHud { display: none; position: fixed; right: 14px; bottom: 150px; z-index: 30; flex-direction: column; gap: 8px; align-items: flex-end; }
+body.flying #flyHud { display: flex; }
+#flyHud button { font: 800 14px system-ui, sans-serif; color: #e0f2fe; background: rgba(15, 23, 42, .82); border: 2px solid #22d3ee; border-radius: 14px; padding: 12px 14px; min-width: 92px; }
+#flyHud .flyInfo { font: 800 13px system-ui, sans-serif; color: #fde047; background: rgba(2, 6, 23, .7); padding: 6px 10px; border-radius: 10px; }

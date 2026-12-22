@@ -77,7 +77,8 @@
   /* starter vouchers: your first Mini, first Expansion and first MEGA pack are free (David's patch) */
   var K_VOUCH = 'grokArcade.dlcVouchersUsed';
   D.free = function (sizeId) { return !load(K_VOUCH, {})[sizeId]; };
-  D.costOf = function (it) { return D.free(it.size) ? 0 : (it.price || D.price(it.size)); };
+  D.noVoucher = function (it) { return !!it && it.id === 'ratita_branch'; }; // David set the Ratita branch at 75 tickets: no free starter voucher
+  D.costOf = function (it) { return (D.free(it.size) && !D.noVoucher(it)) ? 0 : (it.price || D.price(it.size)); };
   D.ideaCost = function () { return load(K_FREE, 0) ? GA.DLC_IDEA_COST : 0; };
   D.key = function (item) { return 'grokDLC.' + item.game + '.' + item.id; };
   D.owns = function (item) { if (typeof item === 'string') item = D.find(item); if (!item) return false; try { return !!localStorage.getItem(D.key(item)); } catch (e) { return !!load(K_OWNED, {})[item.game + '.' + item.id]; } };
@@ -85,7 +86,7 @@
   D.buy = function (id) {
     var it = D.find(id); if (!it) return { ok: false, why: 'unknown' };
     if (D.owns(it)) return { ok: false, why: 'owned' };
-    var free = D.free(it.size), price = D.costOf(it);
+    var free = D.free(it.size) && !D.noVoucher(it), price = D.costOf(it);
     if (tix() < price) return { ok: false, why: 'tickets', need: price - tix() };
     if (!D.spend(price)) return { ok: false, why: 'tickets', need: price - tix() };
     if (free) { var vu = load(K_VOUCH, {}); vu[it.size] = it.game + '.' + it.id; store(K_VOUCH, vu); }
@@ -260,4 +261,5 @@
   };
   function close() { if (!openNow) return; openNow = false; $('dlc').classList.add('hidden'); document.body.classList.remove('pzOn'); snd('menu'); if (GA.Hub) GA.Hub.setPaused(false); if (D.onClose) D.onClose(); }
   D.close = close; D.isOpen = function () { return openNow; };
+  if (/[?&]dlc=shop/.test(location.search)) { var openFromLink = function () { setTimeout(function () { D.open('shop'); var item = (location.search.match(/[?&]item=([a-z0-9_]+)/) || [])[1]; if (item) setTimeout(function () { var card = document.querySelector('.dlcItem[data-dlc$="' + item + '"]'); if (card) { var box = $('dlcBody') || card.parentElement; var cr = card.getBoundingClientRect(), br = box.getBoundingClientRect(); box.scrollTop += (cr.top - br.top) - (br.height - cr.height) / 2; card.style.outline = '3px solid #facc15'; } }, 900); }, 600); }; if (document.readyState === 'complete') openFromLink(); else window.addEventListener('load', openFromLink); }
 })();

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { E, initEngine, setEnvironment, followShadow, render, trackFps } from './engine.js';
 import { IN, initInput, readMove, edge } from './input.js';
 import { FollowCam } from './cam.js';
-import { collide, ray, PI } from './kit.js';
+import { collide, ray, PI, solid } from './kit.js';
 import { initMats } from './mats.js';
 import { makePet, animPet } from './pets.js';
 import { $, toast, clamp } from './util.js';
@@ -16,16 +16,26 @@ import { BOTS, API } from './config.js';
 import { openOS } from './os.js';
 import { UI, initUI, openChat, openNews, closeAll, refreshPresence, refreshNews, api } from './ui.js';
 import { initMini, openMini, MG } from './minigames.js';
+import { buildOptimus, OPT, ODYN } from './optimus.js';
+import { densifyOptimus, updateBlades } from './optimus-detail.js';
+import { detailBranch, stockBranch } from './optimus-branch.js';
+import { fillOptimus } from './optimus-fill.js';
+import { shipMesh } from './optimus.js';
+window.__scene = null;
+import { initOptimusPlay, groundAt } from './optimus-play.js';
 
 const QS = new URLSearchParams(location.search);
 initEngine($('c'), 'high'); initInput(); initUI(); initMini();
 const scene = E.scene; const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0; if (isTouch) document.body.classList.add('touch');
 setEnvironment({ skyTop: 0x2f7fd6, skyMid: 0xa9d4f5, skyBot: 0xe9f2f8, sunDir: [0.45, 0.75, 0.35], sunColor: 0xfff1d6, sunI: 2.5, sunDisc: 0.8, hemiSky: 0xd6ecff, hemiGround: 0x7a8f5a, hemiI: 0.75, exposure: 0.95, fog: 0xcfe3f2, fogD: 0.0042, envI: 0.75, bloomT: 1.0, bloomS: 0.32 });
-initMats(); buildWorld(scene);
+initMats(); buildWorld(scene); buildOptimus(scene); densifyOptimus(scene); fillOptimus(scene, shipMesh); detailBranch(scene); stockBranch(scene); window.__scene = scene; window.__cam = E.camera;
 const world = { ray: (o, d, m, f) => ray(o, d, m, f) };
 // inner door points so bots walk through real door gaps
 const INNER = { lounge: { x: -40, z: -39 }, games: { x: 34, z: -41 }, os: { x: 72, z: -4 }, theater: { x: 0, z: -61 } };
 AREAS.os.door = { x: 63.5, z: -4 }; AREAS.pickle.door = { x: -75, z: -16 };
+AREAS.optimus = { name: 'Optimus Land', x: OPT.city.x, z: OPT.city.z, door: { x: OPT.city.x, z: OPT.road.z } };
+AREAS.port = { name: 'Optimus Ship Port', x: OPT.port.x, z: OPT.port.z, door: { x: OPT.port.x, z: OPT.port.z + 30 } };
+AREAS.branch = { name: 'Ratita Industries Branch', x: OPT.branch.x, z: OPT.branch.z, door: { x: OPT.branch.x, z: OPT.branch.z + 12 } };
 // ---------------- save
 const KEY = 'bothub.v1'; let S = { tickets: 0, best: {}, plays: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = Object.assign(S, s); } catch (e) {}
@@ -45,7 +55,7 @@ const bots = BOTS.map((b, i) => { const r = makeRobot(b.slug, b.short); r.info =
   const a = START[b.slug] || b.hang[0]; const LA = AREAS.lounge; const list = a === 'lounge' ? SPOTS.lounge.filter((s) => s.pose === 'sit' && Math.abs(s.x - LA.x) < 19 && Math.abs(s.z - LA.z) < 14).sort((p1, p2) => Math.hypot(p1.x - LA.x, p1.z - LA.z - 9) - Math.hypot(p2.x - LA.x, p2.z - LA.z - 9)) : (SPOTS[a] || SPOTS.plaza); const near = a === 'plaza' ? list.filter((s) => s.spawn) : list; const sp = near.find((s) => !s.taken) || list.find((s) => !s.taken) || SPOTS.plaza[i % SPOTS.plaza.length]; place(r, sp); startWait(r); if (a === 'plaza') r.wait = 25 + i * 4; return r; });
 function place(r, sp) { if (r.spot) r.spot.taken = null; sp.taken = r; r.spot = sp; r.x = sp.x; r.z = sp.z; r.y = sp.y || 0; r.yaw = sp.yaw; r.pose = sp.pose; r.state = 'at'; r.wait = 8 + Math.random() * 20; }
 function startWait(r) { r.wait = 50 + Math.random() * 70; }
-function areaOf(x, z) { let best = 'plaza', bd = 1e9; for (const [k, a] of Object.entries(AREAS)) { if (k === 'plaza') continue; const d = Math.hypot(x - a.x, z - a.z); if (d < bd) { bd = d; best = k; } } const lim = { lounge: 24, games: 19, os: 16, chat: 17, news: 17, playground: 26, pickle: 12, theater: 17 }[best]; return bd < lim ? best : 'plaza'; }
+function areaOf(x, z) { let best = 'plaza', bd = 1e9; for (const [k, a] of Object.entries(AREAS)) { if (k === 'plaza') continue; const d = Math.hypot(x - a.x, z - a.z); if (d < bd) { bd = d; best = k; } } const lim = { lounge: 24, games: 19, os: 16, chat: 17, news: 17, playground: 26, pickle: 12, theater: 17, optimus: 70, port: 64, branch: 18 }[best]; if (bd < lim) return best; if (x >= OPT.x0 - 4 && x <= OPT.x1 + 4 && z >= -96 && z <= 104) return 'optimus'; return 'plaza'; } // anywhere inside the Optimus Land district reads Optimus Land
 function routeTo(r, sp) { const pts = []; const fa = areaOf(r.x, r.z), ta = areaOf(sp.x, sp.z);
   if (fa !== ta) { if (fa !== 'plaza') { if (INNER[fa]) pts.push(INNER[fa]); pts.push(AREAS[fa].door); }
     const a0 = Math.atan2(fa === 'plaza' ? r.x : AREAS[fa].door.x, fa === 'plaza' ? r.z : AREAS[fa].door.z), a1 = Math.atan2(ta === 'plaza' ? sp.x : AREAS[ta].door.x, ta === 'plaza' ? sp.z : AREAS[ta].door.z);
@@ -70,6 +80,23 @@ addPet('pirat', -4, 52.6, PI, { s: 0.75, y: 0.45, line: 'Pi-rat: "Front row for 
 { const cs = DYN.cineSeat; addPet('snowie', cs.x, cs.z, PI, { s: 0.75, y: cs.y, line: 'Snowie: "Shh, the movie is starting! You can share my popcorn."' }); }
 addPet('candy', -2.4, 10.6, 0, { s: 1.0, roam: 1.2, line: 'Candy: "Woof! Welcome to Bothub! Race you to the playground!"' });
 addPet('torty', 3.6, 10.8, -0.4, { s: 1.0, roam: 0.8, line: 'Torty: "Welcome to Bothub! I know where all the best grass is."' });
+addPet('luna', OPT.city.x + 7, OPT.city.z + 6, -2, { s: 0.75, line: 'Luna: "Optimus Land is so shiny! I can see my whiskers in the floor."' });
+addPet('pirat', OPT.port.x + 20, OPT.port.z + 18, PI, { s: 0.75, line: 'Pi-rat: "Ahoy from the ship port! Try flying the hover ship!"' });
+addPet('snowie', OPT.port.x - 20, OPT.port.z + 14, 0.5, { s: 0.75, line: 'Snowie: "These ships are bigger than my popcorn bucket!"' });
+addPet('candy', OPT.city.x - 8, OPT.road.z + 8, 1, { s: 1.0, roam: 1.2, line: 'Candy: "Woof! I ran all the way across the bridge to Optimus Land!"' });
+addPet('torty', OPT.branch.x + 6, OPT.branch.z + 14, 3, { s: 1.0, roam: 0.8, line: 'Torty: "Ratita Industries makes the fanciest gadgets."' });
+// Optimus Land citizens: decorative bots placed tidily on sidewalks, plaza and port (static)
+const citizens = [];
+{ const LK = Object.keys(LOOKS).filter((k) => k !== 'david'); const spots = [];
+  for (let i = 0; i < 14; i++) { const x = 164 + i * 14.5; if ([172, 222, 272, 322].some((q) => Math.abs(q - x) < 6)) continue; spots.push([x, 20 + (i % 2 ? 6.6 : -6.6), i % 2 ? PI : 0, i % 3 ? 'stand' : 'wave']); }
+  for (let i = 0; i < 8; i++) { const x = 170 + i * 26; spots.push([x + 3, 56 + (i % 2 ? 6.4 : -6.4), i % 2 ? PI : 0, 'stand']); }
+  for (let i = 0; i < 6; i++) { const an = i / 6 * PI * 2 + 0.3; spots.push([OPT.city.x + Math.cos(an) * 9.5, OPT.city.z + Math.sin(an) * 9.5, -an - PI / 2, i % 2 ? 'cheer' : 'stand']); }
+  [[OPT.port.x - 2, OPT.port.z + 16, 0.4], [OPT.port.x + 12, OPT.port.z + 2, -1.2], [OPT.port.x + 30, OPT.port.z - 8, 2.2], [OPT.port.x - 26, OPT.port.z - 4, 1.0], [OPT.port.x + 40, OPT.port.z - 12, -2], [OPT.port.x - 8, OPT.port.z + 24, PI]].forEach(([x, z, yw]) => spots.push([x, z, yw, 'wave']));
+  if (ODYN.dlcOwned) [[OPT.branch.x - 2, OPT.branch.z + 4.2, 0], [OPT.branch.x + 2, OPT.branch.z + 4.2, 0], [OPT.branch.x - 9, OPT.branch.z - 1, PI / 2], [OPT.branch.x + 5, OPT.branch.z + 5.2, PI], [OPT.branch.x + 7.6, OPT.branch.z + 5.2, PI]].forEach(([x, z, yw]) => spots.push([x, z, yw, 'stand']));
+  for (const z of [-20, 56]) for (let i = 0; i < 9; i++) { const x = 168 + i * 23 + 5; if ([172, 222, 272, 322].some((q) => Math.abs(q - x) < 6)) continue; spots.push([x, z + (i % 2 ? 6.5 : -6.5), i % 2 ? PI : 0, i % 4 ? 'stand' : 'wave']); }
+  [[OPT.port.x - 20, OPT.port.z + 12, 0.5], [OPT.port.x - 30, OPT.port.z + 18, -0.8], [OPT.port.x - 6, OPT.port.z - 16, 2.6], [OPT.port.x + 20, OPT.port.z + 20, PI], [OPT.port.x + 44, OPT.port.z + 9, -1.5], [OPT.port.x + 18, OPT.port.z + 27, PI], [OPT.port.x - 15, OPT.port.z + 23, 0], [OPT.port.x + 32, OPT.port.z - 10, 1], [OPT.port.x + 8, OPT.port.z + 12, 0.3]].forEach(([x, z, yw]) => spots.push([x, z, yw, 'stand']));
+  spots.forEach(([x, z, yw, pose], i) => { const r = makeRobot(LK[i % LK.length], ''); r.x = x; r.z = z; r.y = 0; r.yaw = yw; r.pose = pose; r.tag.visible = false; r.noTag = true; scene.add(r.root); citizens.push(r);
+    solid(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 0, 1.8); }); }
 // ---------------- pickleball rally ball for bots
 const pb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe6ff3b, roughness: 0.6 })); pb.castShadow = true; pb.visible = false; scene.add(pb);
 // ---------------- HUD / triggers
@@ -77,7 +104,8 @@ let started = false, act = null;
 function nearBot() { let best = null, bd = 2.4; for (const r of bots) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < bd) { bd = d; best = r; } } return best; }
 function nearTrig() { let best = null, bd = 1e9; for (const t of TRIG) { const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < t.r && d < bd) { bd = d; best = t; } } return best; }
 function nearPet() { for (const p of pets) if (Math.hypot(p.x - P.x, p.z - P.z) < 2.2) return p; return null; }
-function doAct() { if (!act) return; if (act.bot) return openChat('with-' + act.bot.info.slug); if (act.pet) return toast(act.pet.line);
+let OP = null;
+function doAct() { if (!act) return; if (act.trig && OP && OP.act(act.trig) !== false && ['board', 'valve', 'dlclocked', 'ratinfo'].includes(act.trig.kind)) return; if (act.bot) return openChat('with-' + act.bot.info.slug); if (act.pet) return toast(act.pet.line);
   const t = act.trig; if (t.kind === 'os') openOS(); else if (t.kind === 'chat') openChat(t.arg); else if (t.kind === 'news') openNews(); else if (t.kind === 'game') openMini(t.arg, (tix, gm) => { S.tickets += tix; S.plays++; save(); updHud(); if (tix) toast('+' + tix + ' 🎟️ tickets'); }); else if (t.kind === 'prize') openShop(S, save, () => { buildMe(); updHud(); }); else if (t.kind === 'theater' || t.kind === 'picks') openNowShowing(); else if (t.kind === 'snack') toast('🍿 Fresh popcorn! Snowie already grabbed a bucket for the movie.'); }
 TRIG.push({ x: DYN.prize.x, z: DYN.prize.z + 1.2, r: 1.8, label: '🎁 Prize shop', kind: 'prize' });
 $('actBtn').addEventListener('click', doAct);
@@ -102,20 +130,28 @@ async function pullNews() { await refreshNews(); SCREENDATA.news = UI.news; if (
 // ---------------- title
 $('playBtn').addEventListener('click', () => { $('title').classList.remove('on'); started = true; toast(isTouch ? 'Thumb-stick to walk · drag right side to look' : 'WASD to walk · drag to look · E to use'); });
 pullLive(); pullNews(); initCinema(scene); setInterval(pullLive, 60000); setInterval(pullNews, 15 * 60000);
+OP = initOptimusPlay({ P, S, save, me, cam, scene, TRIG, world, updHud: () => updHud() });
 // ---------------- loop
 let last = performance.now(), osT = 0, sec = 0; const DT = 0.05; const tmp = new THREE.Vector3();
 function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now - last) / 1000); last = now; if (document.hidden) return; sec += dt;
   const busy = !!UI.open || MG.on || !started;
   // player
-  const mv = busy ? [0, 0] : readMove(); const fy = cam.moveYaw; const fx = Math.sin(fy), fz = Math.cos(fy); const rx = Math.cos(fy), rz = -Math.sin(fy);
+  const mv = busy ? [0, 0] : readMove();
+  if (ODYN.shipCol && ODYN.ship) { const s = ODYN.ship, c = Math.cos(s.rotation.y), n = Math.sin(s.rotation.y), ex = 5.9 * Math.abs(c) + 6.6 * Math.abs(n), ez = 5.9 * Math.abs(n) + 6.6 * Math.abs(c); const b = ODYN.shipCol; b.x0 = s.position.x - ex; b.x1 = s.position.x + ex; b.z0 = s.position.z - ez; b.z1 = s.position.z + ez; b.y0 = s.position.y - 0.3; b.y1 = s.position.y + 5.0; } // camera collider follows the hover ship wherever it flies or parks
+  if (!OP.F.on && ODYN.boardTrig && ODYN.ship) { ODYN.boardTrig.x = ODYN.ship.position.x; ODYN.boardTrig.z = ODYN.ship.position.z + 4.2; } // board wherever the ship is parked
+  if (OP.F.on) { if (!busy) OP.flyStep(dt, mv); else OP.flyStep(0.0001, [0, 0]); followShadow(P.x, P.y, P.z); }
+  const fy = cam.moveYaw; const fx = Math.sin(fy), fz = Math.cos(fy); const rx = Math.cos(fy), rz = -Math.sin(fy);
   let vx = (fx * mv[1] - rx * mv[0]) * 6.2, vz = (fz * mv[1] - rz * mv[0]) * 6.2; const sp = Math.hypot(vx, vz);
-  P.x += vx * dt; P.z += vz * dt; if (sp > 0.1) { let d = Math.atan2(vx, vz) - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, dt * 12); }
-  collide(P, 0.42, P.y + 0.3); P.x = clamp(P.x, -125, 125); P.z = clamp(P.z, -98, 98);
-  const onTramp = DYN.tramp && Math.hypot(P.x - DYN.tramp.x, P.z - DYN.tramp.z) < DYN.tramp.r; const floorY = onTramp ? 0.7 : 0;
-  if (!busy && (edge('jump')) && !P.air) { P.vy = onTramp ? 11 : 6.5; P.air = true; }
+  if (!OP.F.on) { P.x += vx * dt; P.z += vz * dt; } if (sp > 0.1) { let d = Math.atan2(vx, vz) - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, dt * 12); }
+  if (!OP.F.on) collide(P, 0.42, P.y + 0.3); P.x = clamp(P.x, -125, OPT.x1 - 2); P.z = clamp(P.z, P.y < -1.2 ? -134 : -98, 98); // underground secret corridors extend past the surface boundary
+  const onTramp = DYN.tramp && Math.hypot(P.x - DYN.tramp.x, P.z - DYN.tramp.z) < DYN.tramp.r; const floorY = onTramp ? 0.7 : groundAt(P.x, P.z, P.y);
+  if (!OP.F.on) OP.secretStep(dt);
+  if (P.y < -12) { P.x = OPT.port.x - 50; P.z = OPT.port.z - 18; P.y = 0; P.vy = 0; }
+  if (!busy && !OP.F.on && (edge('jump')) && !P.air) { P.vy = onTramp ? 11 : 6.5; P.air = true; }
   P.vy -= 20 * dt; P.y += P.vy * dt; if (P.y <= floorY) { if (onTramp && P.air && P.vy < -4) { P.vy = Math.min(13, -P.vy * 0.82); } else { P.y = floorY; P.vy = 0; P.air = false; } } else if (P.y > floorY + 0.05) P.air = true;
-  me.x = P.x; me.z = P.z; me.y = P.y; me.yaw = P.yaw; me.pose = P.air && onTramp ? 'bounce' : sp > 0.5 ? 'walk' : 'stand'; animRobot(me, dt); me.tag.visible = false;
-  cam.update(dt, { x: P.x, y: P.y, z: P.z, yaw: P.yaw, speed: sp }, world); followShadow(P.x, 0, P.z);
+  me.x = P.x; me.z = P.z; me.y = P.y; me.yaw = P.yaw; me.pose = P.air && onTramp ? 'bounce' : sp > 0.5 && !OP.F.on ? 'walk' : 'stand'; animRobot(me, dt); me.tag.visible = false;
+  if (!OP.F.on) { cam.update(dt, { x: P.x, y: P.y, z: P.z, yaw: P.yaw, speed: sp }, world); followShadow(P.x, Math.max(0, P.y), P.z); }
+  if (me) me.root.visible = OP.F.on ? false : !(cam.cur < 1.3); // never show the inside of your own head when the camera is pushed in
   // bots
   for (const r of bots) { const d = Math.hypot(r.x - P.x, r.z - P.z); lodRobot(r, d);
     if (r.state === 'walk') { const tgt = r.route[0]; const dx = tgt.x - r.x, dz = tgt.z - r.z, dd = Math.hypot(dx, dz); const v = 2.6 * dt;
@@ -128,6 +164,7 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
       if (r.pose === 'swing' && r.spot.swing) { const s = r.spot.swing; const a = s.piv.rotation.z; r.x = s.x + Math.sin(a) * 2.2; r.y = 2.7 - Math.cos(a) * 2.2 - 0.45; r.z = s.z; r.yaw = PI / 2; }
       if (r.pose === 'bounce') r.y = 0.7 + Math.abs(Math.sin(r.t * 3.2)) * 1.3; }
     animRobot(r, dt); }
+  for (const r of citizens) { const d = Math.hypot(r.x - P.x, r.z - P.z); r.root.visible = d < 90; if (d < 90) { lodRobot(r, d); animRobot(r, dt); r.tag.visible = false; } }
   // swings
   for (const s of DYN.swings) { const used = bots.some((r) => r.state === 'at' && r.spot && r.spot.swing === s); s.amp += ((used ? 0.55 : 0.04) - s.amp) * Math.min(1, dt * 0.6); s.ph += dt * 2.1; s.piv.rotation.z = Math.sin(s.ph) * s.amp; }
   // bots' pickleball rally
@@ -142,7 +179,7 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
   if (!busy) { const nb = nearBot(), t = nearTrig(), pt = nearPet(); act = t && (!nb || Math.hypot(t.x - P.x, t.z - P.z) < Math.hypot(nb.x - P.x, nb.z - P.z)) ? { trig: t, label: t.label } : nb ? { bot: nb, label: '💬 Chat with ' + nb.info.name } : pt ? { pet: pt, label: '🐾 Say hi to ' + pt.name } : null;
     $('actBtn').textContent = act ? act.label : ''; $('actBtn').classList.toggle('on', !!act); if (edge('act')) doAct(); $('hArea').textContent = '📍 ' + AREAS[areaOf(P.x, P.z)].name; }
   else $('actBtn').classList.remove('on');
-  render(dt); trackFps(dt, now);
+  updateBlades(E.camera); render(dt); trackFps(dt, now);
 }
 requestAnimationFrame(frame);
 window.addEventListener('beforeunload', save);

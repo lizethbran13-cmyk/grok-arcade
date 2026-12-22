@@ -252,7 +252,7 @@ export function buildWorld(scene) {
   const TREES = [], BUSH = [];
   const R = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   for (let x = -120; x <= 120; x += 9) { TREES.push([x, 0, -97, R() * 6, 0.9 + R() * 0.3], [x, 0, 97, R() * 6, 0.9 + R() * 0.3]); }
-  for (let z = -88; z <= 88; z += 9) { TREES.push([-124, 0, z, R() * 6, 0.9 + R() * 0.3], [124, 0, z, R() * 6, 0.9 + R() * 0.3]); }
+  for (let z = -88; z <= 88; z += 9) { TREES.push([-124, 0, z, R() * 6, 0.9 + R() * 0.3]); if (Math.abs(z - 20) > 7) TREES.push([124, 0, z, R() * 6, 0.9 + R() * 0.3]); }
   for (const p of [[-20, -20], [20, -20], [-22, 20], [24, 22], [60, 20], [62, -30], [-62, -40], [-20, 80], [20, 80], [70, 70], [-100, 60], [-100, 10], [95, -50], [95, 40], [-22, -86], [60, -75], [-80, -60], [22, -86]]) TREES.push([p[0], 0, p[1], R() * 6, 1.1]);
   for (const t2 of TREES) solid(t2[0] - 0.5, t2[2] - 0.5, t2[0] + 0.5, t2[2] + 0.5, 0, 6);
   instanced((bb) => { bb.add(P.cyl, 0x7c4a2a, 0, 1.2, 0, 0, 0, 0, 0.28, 2.4, 0.28); bb.add(blob(3, 0.16, 2), 0x2f8f3a, 0, 3.4, 0, 0, 0, 0, 2.0, 1.7, 2.0); bb.add(blob(5, 0.18, 2), 0x3aa645, 0.6, 4.4, 0.2, 0, 0, 0, 1.4, 1.2, 1.4); bb.add(blob(9, 0.2, 2), 0x2b7d35, -0.7, 3.9, -0.3, 0, 0, 0, 1.3, 1.1, 1.3); }, TREES);
@@ -262,7 +262,7 @@ export function buildWorld(scene) {
   instanced((bb) => { bb.add(P.sphereLo, 0xfff3c4, 0, 4.25, 0, 0, 0, 0, 0.22, 0.22, 0.22, 1.2); }, LAMPS, 'l', false);
   for (const L of LAMPS) solid(L[0] - 0.2, L[2] - 0.2, L[0] + 0.2, L[2] + 0.2, 0, 4);
   // perimeter hedge
-  for (const [x, z, w, d] of [[0, -100, 250, 1.2], [0, 100, 250, 1.2], [-127, 0, 1.2, 200], [127, 0, 1.2, 200]]) { g.add('g', P.rbox, 0x166534, x, 0.7, z, 0, 0, 0, w, 1.4, d); solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, 1.4); }
+  for (const [x, z, w, d] of [[0, -100, 250, 1.2], [0, 100, 250, 1.2], [-127, 0, 1.2, 200], [127, -42.7, 1.2, 114.6], [127, 62.3, 1.2, 75.4]]) { g.add('g', P.rbox, 0x166534, x, 0.7, z, 0, 0, 0, w, 1.4, d); solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, 1.4); }
   dressOutdoors();
   b.finish(scene);
   return { areas: AREAS };
