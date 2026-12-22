@@ -37,12 +37,15 @@ export class FollowCam {
     if (w && this.cur < 2.8) { let bestS = 0, bestL = this.cur;
       for (const off of [0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.2, -2.2]) { const L = clearYaw(this.yaw + off, Math.min(this.pitch + 0.1, 0.45)); if (L > bestL + 1.0 && L > 3.0) { bestL = L; bestS = off; if (L >= want - 0.05) break; } }
       wantSide = bestS; }
-    const ss = this.snap ? 1 : Math.min(1, dt * 4); this.side = (this.side || 0) + (wantSide - (this.side || 0)) * ss;
+    const ss = this.snap || this.noOverhead ? 1 : Math.min(1, dt * 4); this.side = (this.side || 0) + (wantSide - (this.side || 0)) * ss; // inside the branch the side swing applies at once, so the player is never hidden while the camera eases round
     if (Math.abs(this.side) > 0.05) { const sy = this.yaw; this.yaw += this.side; const L = clearAt(Math.min(this.pitch + 0.1, 0.45)); this.yaw = sy;
-      if (L > this.cur + 0.5) { this.sideYaw = sy + this.side; this.cur = Math.min(L, want); this.sidePit = Math.min(this.pitch + 0.1, 0.45); } else this.sideYaw = null; } else this.sideYaw = null;
+      if (L > this.cur + 0.5 || (this.noOverhead && this.sideYaw != null && Math.abs(this.side - (this.sideYaw - sy)) < 0.3 && L > 2.5)) { this.sideYaw = sy + this.side; this.cur = Math.min(L, want); this.sidePit = Math.min(this.pitch + 0.1, 0.45); } else this.sideYaw = null; } else this.sideYaw = null;
     if (this.asmView && !o.fly) { // assembly aisle: a display case stands between the usual behind-camera and the player, so swing the camera along the aisle
       const t0 = this.asmT ?? 0; this.asmT = this.snap ? 1 : t0 + (1 - t0) * Math.min(1, dt * 3);
-      const sy = this.yaw, ay = this.yaw - 0.62 * this.asmT; this.yaw = ay; const L = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy;
+      const sy = this.yaw; let ay = this.yaw - 0.62 * this.asmT; this.yaw = ay; let L = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy;
+      if (L < 3.5) { // the usual aisle swing is jammed between the display cases: swing to the north-west instead, which keeps the player and ROBOT ASSEMBLY in view
+        for (const cand of [-1.2, -1.0, -1.4]) { this.yaw = cand; const L2 = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy; if (L2 > L + 1.0 && L2 > 3.5) { ay = cand; L = L2; break; } } }
+      if (L < 3.0) { for (const c of [-1.6, -1.9, -2.2, -0.4, -0.7, 1.57, 1.9, 1.2]) { this.yaw = c; const L3 = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy; if (L3 > L + 0.8 && L3 > 2.6) { ay = c; L = L3; break; } } } // still jammed (east side of the aisle): try other directions that still look toward the assembly line and its sign, never the reverse view
       this.sideYaw = ay; this.sidePit = Math.min(Math.max(this.pitch, 0.12), 0.35); this.cur = Math.min(L, Math.max(want, 6.5));
     } else if (this.asmT) { this.asmT = 0; }
     this.overhead = null;

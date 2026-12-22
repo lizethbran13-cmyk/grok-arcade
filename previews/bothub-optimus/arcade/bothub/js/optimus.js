@@ -23,7 +23,7 @@ function T(b, ox, oz, yaw = 0) { const cs = Math.cos(yaw), sn = Math.sin(yaw);
   }; return o; }
 
 function tower(b, x, z, w, d, h, c, accent, seed) {
-  c = ({ 0xe0e7ff: 0xbcc6ec, 0xdbeafe: 0xb4cbf0, 0xf1f5f9: 0xd3dbe6 })[c] ?? c; // slightly deeper facade tint so towers don't read pale/washed in daylight
+  c = ({ 0xe0e7ff: 0xa3aede, 0xdbeafe: 0x9cb8e8, 0xf1f5f9: 0xc2ccdb })[c] ?? c; // deeper facade tint so the street towers don't read pale/washed in daylight // slightly deeper facade tint so towers don't read pale/washed in daylight
   const t = T(b, x, z);
   t.add('m', P.rboxS, c, 0, h / 2, 0, 0, 0, 0, w, h, d);
   t.add('m', P.rboxS, DARK, 0, h + 0.6, 0, 0, 0, 0, w * 0.6, 1.2, d * 0.6);
@@ -342,7 +342,7 @@ function buildBranch(b, scene) {
   // ---- interior, densely stocked
   const t = T(b, B.x, B.z);
   // reception desk
-  t.add('m', P.rboxS, 0xdc2626, 0, 0.6, 5.5, 0, 0, 0, 6, 1.2, 1.4); t.add('l', (GB), 0xfacc15, 0, 0.9, 6.22, 0, 0, 0, 5.6, 0.08, 0.03, 0.7); solid(B.x - 3, B.z + 4.8, B.x + 3, B.z + 6.2, 0, 1.2); { const dc = solid(B.x - 3, B.z + 4.0, B.x + 3, B.z + 6.2, 1.2, 3.0); dc.camOnly = true; } // reception desk + chair: camera stays on the entrance side instead of sitting behind the desk
+  t.add('m', P.rboxS, 0xdc2626, 0, 0.6, 5.5, 0, 0, 0, 6, 1.2, 1.4); t.add('l', (GB), 0xfacc15, 0, 0.9, 6.22, 0, 0, 0, 5.6, 0.08, 0.03, 0.7); solid(B.x - 3, B.z + 4.8, B.x + 3, B.z + 6.2, 0, 1.2); { const dc = solid(B.x - 3, B.z + 4.8, B.x + 3, B.z + 6.2, 1.2, 3.0); dc.camOnly = true; } // over the desk only: the strip behind the desk (where a player stands at the info desk) no longer jams the camera // reception desk + chair: camera stays on the entrance side instead of sitting behind the desk
   t.add('m', (GB), 0x0f172a, 0.8, 1.45, 5.4, 0, 0, 0, 1.0, 0.6, 0.06);
   // product shelves along the west wall: Ratita gadgets
   for (let r = 0; r < 3; r++) { const z = -7 + r * 5.2; t.add('m', (GB), 0x7c2d12, -w / 2 + 1.0, 1.5, z, 0, 0, 0, 1.2, 3.0, 4.4); solid(B.x - w / 2 + 0.4, B.z + z - 2.2, B.x - w / 2 + 1.6, B.z + z + 2.2, 0, 3);
