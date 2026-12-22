@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- ratita-preview-shim -->
+<meta name="robots" content="noindex,nofollow">
+<script>/* Ratita Preview shim: this page is a WORK-IN-PROGRESS preview. Its saves live under their own prefix so the real game's saves are never read or changed. */
+(function () {
+  var PFX = 'grokPreview.bothub-optimus.';
+  try {
+    var SP = Storage.prototype, gI = SP.getItem, sI = SP.setItem, rI = SP.removeItem, kI = SP.key, cl = SP.clear, lenD = Object.getOwnPropertyDescriptor(SP, 'length');
+    function mine(st) { var a = [], n = lenD.get.call(st); for (var i = 0; i < n; i++) { var k = kI.call(st, i); if (k && k.indexOf(PFX) === 0) a.push(k); } return a; }
+    SP.getItem = function (k) { return gI.call(this, PFX + k); };
+    SP.setItem = function (k, v) { return sI.call(this, PFX + k, v); };
+    SP.removeItem = function (k) { return rI.call(this, PFX + k); };
+    SP.key = function (i) { var a = mine(this); return i >= 0 && i < a.length ? a[i].slice(PFX.length) : null; };
+    SP.clear = function () { var st = this; mine(st).forEach(function (k) { rI.call(st, k); }); };
+    Object.defineProperty(SP, 'length', { configurable: true, get: function () { return mine(this).length; } });
+    if (window.indexedDB) { var IO = indexedDB.open.bind(indexedDB), ID = indexedDB.deleteDatabase.bind(indexedDB); indexedDB.open = function (n, v) { return v === undefined ? IO(PFX + n) : IO(PFX + n, v); }; indexedDB.deleteDatabase = function (n) { return ID(PFX + n); }; }
+  } catch (e) { if (window.console) console.warn('preview shim', e); }
+  function banner() { if (document.getElementById('ratitaWip')) return; var b = document.createElement('div'); b.id = 'ratitaWip';
+    b.setAttribute('style', 'position:fixed;left:8px;top:8px;z-index:2147483647;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:12px;font:bold 12px Trebuchet MS,system-ui,sans-serif;color:#fff;background:repeating-linear-gradient(45deg,#b45309 0 10px,#111827 10px 20px);box-shadow:0 2px 10px rgba(0,0,0,.5);text-shadow:0 1px 2px #000;max-width:calc(100vw - 16px)');
+    b.innerHTML = '\uD83E\uDDEA WORK IN PROGRESS \u00b7 Bothub: Optimus Land \u00b7 may be buggy <a href="../../" style="color:#5eead4">\u23EA back to the arcade</a> <button aria-label="hide" style="background:none;border:0;color:#fff;font:bold 14px sans-serif;cursor:pointer">\u00d7</button>';
+    b.querySelector('button').onclick = function () { b.remove(); }; document.body.appendChild(b); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', banner); else banner();
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bothub · where the Grok bots hang out</title>
+<meta name="theme-color" content="#1e1b4b">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./style.css?v=bh2">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touchZone"></div>
+<div id="stickRing"></div><div id="stickKnob"></div>
+<div id="hud"><div class="hrow"><span class="pill" id="hArea">📍 Bot Plaza</span><span class="pill" id="hTix">🎟️ 0</span><span class="pill" id="hOn">🤖 …</span></div></div>
+<div id="hudR"><button class="hbtn" id="bOS" title="Personal OS">🖥️</button><button class="hbtn" id="bChat" title="Bot Chat">💬</button><button class="hbtn" id="bNews" title="Tesla news">📰</button><button class="hbtn" id="bMap" title="Map">🗺️</button></div>
+<button id="actBtn"></button>
+<div id="touch"><button data-b="jump" id="tJump">⤒</button></div>
+<div id="toast"></div>
+
+<div id="title" class="ov on"><div class="card big">
+  <div class="kick">Grok Arcade · Turbo engine · PREVIEW</div>
+  <h1>🤖 Bothub</h1>
+  <p class="sub">Where all the Grok bots hang out. Chill in the <b>Lounge</b>, play at the <b>Playground</b> and <b>Pickleball Court</b>, open your <b>Personal OS</b>, catch a movie at the <b>Bothub Cinema</b>, chat with your bots, play the <b>Game Corner</b> cabinets and read the <b>Tesla News Wall</b>.</p>
+  <button id="playBtn" class="primary">▶ Enter Bothub</button>
+  <div class="help kbd">WASD / arrows to walk · drag to look · Space to jump · E to use</div><div class="help tch">Thumb-stick to walk · drag the right side to look · ⤒ to jump · tap the action button to use</div>
+</div></div>
+
+<div id="osOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🖥️ David's Personal OS</h2><button class="x" data-close>✕</button></div>
+  <div id="osBody"></div>
+</div></div>
+
+<div id="chatOv" class="ov"><div class="sheet chat">
+  <div class="mhead"><h2 id="chatTitle">💬 Bot Chat</h2><button class="x" data-close>✕</button></div>
+  <div id="chatRooms" class="chips"></div>
+  <p id="chatNote" class="note"></p>
+  <div id="chatWho" class="note"></div>
+  <div id="chatLog"></div>
+  <form id="chatForm"><input id="chatInput" maxlength="600" autocomplete="off" placeholder="Message as David…"><button id="chatSend" type="submit">Send</button></form>
+</div></div>
+
+<div id="newsOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>📰 Tesla News Wall</h2><button class="x" data-close>✕</button></div>
+  <div id="newsBody"></div>
+</div></div>
+
+<div id="mapOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🗺️ Bothub map</h2><button class="x" data-close>✕</button></div>
+  <canvas id="mapCv" width="520" height="420"></canvas>
+  <p class="note">Tap a place to zoom there.</p>
+  <div id="mapList" class="chips wrap"></div>
+</div></div>
+
+<div id="mgOv" class="ov"><div class="mgwrap">
+  <div class="mhead"><h2 id="mgTitle"></h2><button class="x" id="mgX">✕</button></div>
+  <canvas id="mgCv"></canvas>
+  <p id="mgHelp" class="note"></p>
+</div></div>
+
+<div id="cineOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2 id="cineTitle">🎬 Bothub Cinema</h2><button class="x" data-close>✕</button></div>
+  <div id="cineBody"></div>
+</div></div>
+
+<div id="shopOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🎁 Prize Shop</h2><button class="x" data-close>✕</button></div>
+  <div id="shopBody"></div>
+</div></div>
+
+<script type="module" src="./js/main.js?v=bh2"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+ "source": "Nintendo UK - Upcoming Games December 2026 (published 30 Nov 2026)",
+ "sourceUrl": "https://www.nintendo.com/en-gb/News/2026/December/Upcoming-Games-December-2026-3255475.html",
+ "picks": [
+  {
+   "name": "Hela: of Mice & Magic",
+   "when": "Out Dec 1, 2026",
+   "where": "Switch 2",
+   "why": "3D co-op adventure as a brave little mouse. Very Chinchino energy."
+  },
+  {
+   "name": "Rayman Legends Retold",
+   "when": "Out Dec 3, 2026",
+   "where": "Switch 2",
+   "why": "Fast platformer with up to 4-player couch co-op, plus Rayman Origins included."
+  },
+  {
+   "name": "DRAGON QUEST MONSTERS: The Withered World",
+   "when": "Out Dec 3, 2026",
+   "where": "Switch 2 / Switch",
+   "why": "Befriend, raise and battle monsters: good warm-up while you get into Pokémon."
+  },
+  {
+   "name": "Professor Layton and the New World of Steam",
+   "when": "Out Dec 9, 2026",
+   "where": "Switch 2 / Switch",
+   "why": "Puzzle mystery adventure, great for a detective fan."
+  }
+ ],
+ "waiting": [
+  {
+   "name": "Bothub",
+   "note": "Preview in the Time Jumper (new cinema + polish pass). Waiting on your greenlight"
+  },
+  {
+   "name": "Harvest Feast: Winter Leftovers",
+   "note": "Ready to start when you say go"
+  },
+  {
+   "name": "Great Rodentia 2",
+   "note": "Ships once you confirm"
+  }
+ ]
+}

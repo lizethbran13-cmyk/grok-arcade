@@ -1,0 +1,16 @@
+{
+  "name": "bothub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bothub: where the Grok bots hang out (Turbo engine game + bot API on Vercel)",
+  "scripts": {
+    "dev": "node tools/dev-server.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "^1.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
