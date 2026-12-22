@@ -166,6 +166,10 @@ export function fillOptimus(scene, shipMesh) {
   chest(263.3, -37.2, -0.6, 0xef4444); reel(259.0, -36.2); hose(259.4, -36.4, 260.9, -37.3);
   pallet(264.6, -36.4, 0.3, [0xb45309, 0x0ea5e9, 0xf59e0b, 0x64748b, 0xef4444]);
   cone1(258.3, -37.0); glight(263.9, -35.2); glight(259.6, -35.3);
+  // flat ground detail on the bare pad floor in front of the camera in the rear landed view: painted safety box + edge lights (flat, so nothing blocks the player or ship)
+  bay(260.5, -35.6, 4.2, 1.6); for (const x of [258.2, 259.3, 261.7, 262.8]) glight(x, -35.0);
+  // side-exit landed view (player (262,-46.5), camera (264.3,-41.5)): painted taxi guide lines + edge lights on the bare floor in front of the camera (flat)
+  paint(262.9, -44.9, 1.2, 0.16); paint(262.9, -44.4, 1.2, 0.16); paint(262.9, -43.9, 1.2, 0.16); glight(263.8, -44.2);
   // port view (250,-30): service bays and equipment on both sides of the taxiway behind the player
   bay(248.1, -26.9, 2.4, 2.2); bay(252.0, -27.0, 2.4, 2.2);
   drum(247.7, -26.6, 0x2563eb); drum(248.45, -26.5, 0xfacc15); chest(252.4, -26.9, 2.6, 0x16a34a);

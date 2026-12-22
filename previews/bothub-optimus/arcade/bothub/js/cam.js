@@ -46,6 +46,7 @@ export class FollowCam {
       if (L < 3.5) { // the usual aisle swing is jammed between the display cases: swing to the north-west instead, which keeps the player and ROBOT ASSEMBLY in view
         for (const cand of [-1.2, -1.0, -1.4]) { this.yaw = cand; const L2 = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy; if (L2 > L + 1.0 && L2 > 3.5) { ay = cand; L = L2; break; } } }
       if (L < 3.0) { for (const c of [-1.6, -1.9, -2.2, -0.4, -0.7, 1.57, 1.9, 1.2]) { this.yaw = c; const L3 = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy; if (L3 > L + 0.8 && L3 > 2.6) { ay = c; L = L3; break; } } } // still jammed (east side of the aisle): try other directions that still look toward the assembly line and its sign, never the reverse view
+      if (Math.abs(ay + 1.2) < 0.03 && t.x >= 202.3 && t.z <= -31.4 && t.z >= -32.8) ay = -1.35; // east end of the aisle: the -1.2 swing leaves ROBOT ASSEMBLY cut off at the right edge, so swing a little further
       this.sideYaw = ay; this.sidePit = Math.min(Math.max(this.pitch, 0.12), 0.35); this.cur = Math.min(L, Math.max(want, 6.5));
     } else if (this.asmT) { this.asmT = 0; }
     this.overhead = null;
