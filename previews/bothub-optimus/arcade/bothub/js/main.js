@@ -150,6 +150,9 @@ function frame(now) { requestAnimationFrame(frame); let dt = Math.min(DT, (now -
   if (!busy && !OP.F.on && (edge('jump')) && !P.air) { P.vy = onTramp ? 11 : 6.5; P.air = true; }
   P.vy -= 20 * dt; P.y += P.vy * dt; if (P.y <= floorY) { if (onTramp && P.air && P.vy < -4) { P.vy = Math.min(13, -P.vy * 0.82); } else { P.y = floorY; P.vy = 0; P.air = false; } } else if (P.y > floorY + 0.05) P.air = true;
   me.x = P.x; me.z = P.z; me.y = P.y; me.yaw = P.yaw; me.pose = P.air && onTramp ? 'bounce' : sp > 0.5 && !OP.F.on ? 'walk' : 'stand'; animRobot(me, dt); me.tag.visible = false;
+  cam.noOverhead = P.x > 182 && P.x < 210 && P.z > -41 && P.z < -17; // inside the Ratita branch: never tilt to an overhead view, pull in instead
+  cam.asmView = Math.abs(Math.atan2(Math.sin(cam.yaw + PI / 2), Math.cos(cam.yaw + PI / 2))) < 0.75 && P.x > 198.6 && P.x < 203.4 && P.z > -37.6 && P.z < -29.6; // beside/behind the south-east display case, facing the assembly line: swing camera along the aisle
+  if (P.x > 191 && P.x < 201 && P.z > -19.6 && P.z < -12.5 && Math.cos(cam.yaw) > 0.6 && !OP.F.on) { if (!cam.doorFar) { cam.doorFar = true; cam.want = 12.5; cam.snap = true; } } else if (cam.doorFar) { cam.doorFar = false; cam.want = 6.5; } // in front of the branch door looking in: pull back so the RATITA INDUSTRIES facade sign fits on screen
   if (!OP.F.on) { cam.update(dt, { x: P.x, y: P.y, z: P.z, yaw: P.yaw, speed: sp }, world); followShadow(P.x, Math.max(0, P.y), P.z); }
   if (me) me.root.visible = OP.F.on ? false : !(cam.cur < 1.3); // never show the inside of your own head when the camera is pushed in
   // bots

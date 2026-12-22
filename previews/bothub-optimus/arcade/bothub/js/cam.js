@@ -22,7 +22,7 @@ export class FollowCam {
       return lim; };
     // pick the pitch that gives the longest clear view: the player's pitch, or raised over props / walls behind
     let bestP = this.pitch, bestD = clearAt(this.pitch);
-    if (w && bestD < want - 0.05) { for (const pp of [this.pitch + 0.18, this.pitch + 0.36, this.pitch + 0.55, this.pitch + 0.75, 1.05, 1.25]) { if (pp > 1.3) break; const dd = clearAt(pp); if (dd > bestD + 0.6) { bestD = dd; bestP = pp; } if (bestD >= want - 0.05) break; } }
+    if (w && bestD < want - 0.05) { for (const pp of [this.pitch + 0.18, this.pitch + 0.36, this.pitch + 0.55, this.pitch + 0.75, 1.05, 1.25]) { if (pp > 1.3) break; if (this.noOverhead && pp > Math.max(this.pitch, 0.5)) break; const dd = clearAt(pp); if (dd > bestD + 0.6) { bestD = dd; bestP = pp; } if (bestD >= want - 0.05) break; } }
     const sm = this.snap ? 1 : Math.min(1, dt * 5);
     this.lift = (this.lift ?? bestP) + (bestP - (this.lift ?? bestP)) * sm; let pit = Math.max(this.pitch, this.lift);
     let dd = clearAt(pit);
@@ -40,6 +40,11 @@ export class FollowCam {
     const ss = this.snap ? 1 : Math.min(1, dt * 4); this.side = (this.side || 0) + (wantSide - (this.side || 0)) * ss;
     if (Math.abs(this.side) > 0.05) { const sy = this.yaw; this.yaw += this.side; const L = clearAt(Math.min(this.pitch + 0.1, 0.45)); this.yaw = sy;
       if (L > this.cur + 0.5) { this.sideYaw = sy + this.side; this.cur = Math.min(L, want); this.sidePit = Math.min(this.pitch + 0.1, 0.45); } else this.sideYaw = null; } else this.sideYaw = null;
+    if (this.asmView && !o.fly) { // assembly aisle: a display case stands between the usual behind-camera and the player, so swing the camera along the aisle
+      const t0 = this.asmT ?? 0; this.asmT = this.snap ? 1 : t0 + (1 - t0) * Math.min(1, dt * 3);
+      const sy = this.yaw, ay = this.yaw - 0.62 * this.asmT; this.yaw = ay; const L = clearAt(Math.min(Math.max(this.pitch, 0.12), 0.35)); this.yaw = sy;
+      this.sideYaw = ay; this.sidePit = Math.min(Math.max(this.pitch, 0.12), 0.35); this.cur = Math.min(L, Math.max(want, 6.5));
+    } else if (this.asmT) { this.asmT = 0; }
     this.overhead = null;
     const c = E.camera;
     if (this.sideYaw != null) { const pp = this.sidePit; _d.set(Math.sin(this.sideYaw) * Math.cos(pp), Math.sin(pp), Math.cos(this.sideYaw) * Math.cos(pp)).normalize(); }

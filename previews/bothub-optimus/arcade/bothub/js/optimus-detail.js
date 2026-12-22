@@ -137,6 +137,7 @@ export function densifyOptimus(scene) {
     // hanging aisle signs
     holo(scene, 'GADGET AISLE', B.x - 9, 4.2, B.z - 2, PI / 2, 3.4, 0.6, '#7f1d1d', '#facc15');
     holo(scene, 'ROBOT ASSEMBLY', B.x + 12.6, 5.0, B.z - 2, -PI / 2, 4.2, 0.8, '#7f1d1d', '#facc15');
+    holo(scene, 'ROBOT ASSEMBLY', B.x + 7.5, 4.6, B.z - 9.6, 0, 4.0, 0.75, '#7f1d1d', '#facc15'); // second assembly sign on the back wall, faces the aisle so side views read it whole
     // Ratita logo on the back wall top
     // extra shelving along back wall sides
     for (const sx of [-1, 1]) { const x = B.x + sx * 10.5; b.add('m', GB, 0x7c2d12, x, 1.4, B.z - d / 2 + 0.9, 0, 0, 0, 3.2, 2.8, 0.9); solid(x - 1.6, B.z - d / 2 + 0.4, x + 1.6, B.z - d / 2 + 1.4, 0, 2.8);

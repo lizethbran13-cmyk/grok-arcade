@@ -23,6 +23,7 @@ function T(b, ox, oz, yaw = 0) { const cs = Math.cos(yaw), sn = Math.sin(yaw);
   }; return o; }
 
 function tower(b, x, z, w, d, h, c, accent, seed) {
+  c = ({ 0xe0e7ff: 0xbcc6ec, 0xdbeafe: 0xb4cbf0, 0xf1f5f9: 0xd3dbe6 })[c] ?? c; // slightly deeper facade tint so towers don't read pale/washed in daylight
   const t = T(b, x, z);
   t.add('m', P.rboxS, c, 0, h / 2, 0, 0, 0, 0, w, h, d);
   t.add('m', P.rboxS, DARK, 0, h + 0.6, 0, 0, 0, 0, w * 0.6, 1.2, d * 0.6);
@@ -126,7 +127,7 @@ export function buildOptimus(scene) {
   for (const z of [-20, 20, 56]) for (let x = 156; x < 366; x += 6) b.add('l', (GB), 0x22d3ee, x, 0.05, z, 0, 0, 0, 2.6, 0.01, 0.16, 0.5);
   for (const x of [172, 222, 272, 322]) for (let z = -94; z < 96; z += 6) b.add('l', (GB), 0xa78bfa, x, 0.05, z, 0, 0, 0, 0.16, 0.01, 2.6, 0.5);
   // central plaza with holo obelisk
-  b.add('m', rcyl(15, 0.12, 0.04, 48), 0xcbd5e1, C.x, 0, C.z, 0, 0, 0, 1); b.add('l', P.torus, NEON, C.x, 0.14, C.z, PI / 2, 0, 0, 14.6, 14.6, 0.3, 0.9);
+  b.add('m', rcyl(15, 0.12, 0.04, 48), 0xcbd5e1, C.x, 0, C.z, 0, 0, 0, 1); b.add('l', torus(0.02, 96), NEON, C.x, 0.14, C.z, PI / 2, 0, 0, 14.6, 14.6, 0.3, 0.9); // thin neon ring: P.torus tube 0.3 x scale 14.6 became a ~4 m glowing cyan band washing the street
   b.add('m', lathe([[0, 0], [2.4, 0], [2.2, 0.8], [0, 0.8]], 32, 'ob'), 0x334155, C.x, 0.1, C.z, 0, 0, 0, 1);
   b.add('l', new THREE.OctahedronGeometry(1.6, 0), 0xa78bfa, C.x, 5.2, C.z, 0, 0.4, 0, 1, 2.2, 1, 1.2);
   for (let i = 0; i < 3; i++) b.add('l', P.torus, [NEON, PINK, 0xfde047][i], C.x, 4.4 + i * 0.9, C.z, PI / 2 + 0.25 * i, 0, 0.2 * i, 3.2 + i * 0.5, 3.2 + i * 0.5, 0.3, 1);
@@ -341,7 +342,7 @@ function buildBranch(b, scene) {
   // ---- interior, densely stocked
   const t = T(b, B.x, B.z);
   // reception desk
-  t.add('m', P.rboxS, 0xdc2626, 0, 0.6, 5.5, 0, 0, 0, 6, 1.2, 1.4); t.add('l', (GB), 0xfacc15, 0, 0.9, 6.22, 0, 0, 0, 5.6, 0.08, 0.03, 0.7); solid(B.x - 3, B.z + 4.8, B.x + 3, B.z + 6.2, 0, 1.2);
+  t.add('m', P.rboxS, 0xdc2626, 0, 0.6, 5.5, 0, 0, 0, 6, 1.2, 1.4); t.add('l', (GB), 0xfacc15, 0, 0.9, 6.22, 0, 0, 0, 5.6, 0.08, 0.03, 0.7); solid(B.x - 3, B.z + 4.8, B.x + 3, B.z + 6.2, 0, 1.2); { const dc = solid(B.x - 3, B.z + 4.0, B.x + 3, B.z + 6.2, 1.2, 3.0); dc.camOnly = true; } // reception desk + chair: camera stays on the entrance side instead of sitting behind the desk
   t.add('m', (GB), 0x0f172a, 0.8, 1.45, 5.4, 0, 0, 0, 1.0, 0.6, 0.06);
   // product shelves along the west wall: Ratita gadgets
   for (let r = 0; r < 3; r++) { const z = -7 + r * 5.2; t.add('m', (GB), 0x7c2d12, -w / 2 + 1.0, 1.5, z, 0, 0, 0, 1.2, 3.0, 4.4); solid(B.x - w / 2 + 0.4, B.z + z - 2.2, B.x - w / 2 + 1.6, B.z + z + 2.2, 0, 3);
