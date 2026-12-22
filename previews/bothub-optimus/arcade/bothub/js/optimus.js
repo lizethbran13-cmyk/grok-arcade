@@ -75,7 +75,10 @@ export function shipMesh(tint = 0x8b5cf6, scale = 2.1) { // detailed hover ship,
     const fl2 = add(new THREE.ConeGeometry(0.22, 0.9, 12), new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.85 }), s * 0.5, 0.8, -2.75, -PI / 2);
     g.userData.flames.push(fl2);
     // tail fins
-    add(new THREE.BoxGeometry(0.08, 0.9, 0.9), acc, s * 0.62, 1.55, -1.75, -0.35, 0, s * 0.25);
+    { // tail fin: swept tapered 3D fin (the old square plate read as a flat box stuck on the ship)
+      const ts = new THREE.Shape(); ts.moveTo(-0.5, 0); ts.lineTo(0.5, 0); ts.lineTo(-0.05, 1.05); ts.lineTo(-0.42, 1.0); ts.closePath();
+      const tg = new THREE.ExtrudeGeometry(ts, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }); tg.translate(0, 0, -0.035);
+      add(tg, acc, s * 0.62, 1.12, -1.75, 0, PI / 2, s * 0.22); }
     // landing skids
     add(new THREE.BoxGeometry(0.12, 0.1, 2.2), dark, s * 0.7, 0.08, 0.1);
     for (const zz of [-0.7, 0.8]) add(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 8), dark, s * 0.7, 0.3, zz);

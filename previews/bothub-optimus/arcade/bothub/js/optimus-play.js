@@ -39,10 +39,10 @@ export function initOptimusPlay(ctx) {
     document.body.classList.add('flying'); me.root.visible = false; cam.want = 12; toast('🛸 Flying! Stick / WASD to fly, SPACE or ▲ to rise, SHIFT or ▼ to descend, LAND (or L) when slow and low.'); }
   function exitShip(x, z) { F.on = false; document.body.classList.remove('flying'); me.root.visible = true; cam.want = 7; P.x = x; P.z = z; P.y = 0; P.vy = 0; cam.snap = true; }
   function exitSpot(sx, sz) { // stand clear of the ship hull/wings and of any prop
-    const cands = [[7.6, 7.2], [-7.6, 7.2], [7.6, -7.2], [-7.6, -7.2], [0, 9], [0, -9], [9, 0], [-9, 0]];
+    const cands = [[4.5, 9.6], [-4.5, 9.6], [9.6, 4.5], [-9.6, 4.5], [4.5, -9.6], [-4.5, -9.6], [0, 9.6], [0, -9.6]]; // stand off the nose/tail side so the exit view shows the ship in profile, not end-on
     for (const [dx, dz] of cands) { const x = sx + dx, z = sz + dz; const q = { x, z }; collide(q, 0.6, 0.5); if (Math.hypot(q.x - x, q.z - z) < 0.05 && x > OPT.x0 + 1 && x < OPT.x1 - 1) return { x, z }; }
     return { x: sx, z: sz + 9 }; }
-  function placeExit(sx, sz) { const e = exitSpot(sx, sz); P.x = e.x; P.z = e.z; P.y = 0; P.vy = 0; cam.yaw = Math.atan2(e.x - sx, e.z - sz); cam.pitch = 0.12; cam.side = 0; cam.snap = true; } // after landing look more level at the ship, less empty tarmac
+  function placeExit(sx, sz) { const e = exitSpot(sx, sz); P.x = e.x; P.z = e.z; P.y = 0; P.vy = 0; cam.yaw = Math.atan2(e.x - sx, e.z - sz); cam.pitch = 0.1; cam.side = 0; cam.snap = true; cam.want = 5.6; } // after landing look more level at the ship, less empty tarmac
   function land(forced) {
     if (!F.on) return;
     const sp = ship.position; const pads = ODYN.pads;
@@ -116,8 +116,8 @@ export function initOptimusPlay(ctx) {
 
   function dlcShopPrompt() { // link to the DLC Shop: the preview's own shop copy inside this preview, otherwise the arcade shop
     let el = document.getElementById('dlcShopLink'); if (el) { el.style.display = 'flex'; return; }
-    const inPreview = location.pathname.indexOf('/previews/bothub-optimus/') >= 0;
-    const href = new URL(inPreview ? 'arcade/?dlc=shop&item=ratita_branch' : '../?dlc=shop&item=ratita_branch', location.href).href;
+    const pi = location.pathname.indexOf('/previews/bothub-optimus/');
+    const href = pi >= 0 ? location.pathname.slice(0, pi + '/previews/bothub-optimus/'.length) + 'arcade/?dlc=shop&item=ratita_branch' : new URL('../?dlc=shop&item=ratita_branch', location.href).href; // preview shop lives at <preview root>/arcade/
     el = document.createElement('div'); el.id = 'dlcShopLink';
     el.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;background:rgba(15,23,42,.94);border:2px solid #facc15;border-radius:16px;padding:14px 16px;color:#fff;font:600 15px system-ui,sans-serif;max-width:86vw;text-align:center';
     el.innerHTML = '<div>🔒 Ratita Industries Branch is a paid DLC · 75 🎟️</div>';
