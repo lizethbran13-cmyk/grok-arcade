@@ -1,8 +1,20 @@
 /* Auto-synced from preview.json — offline fallback for Lili's Board & Time Jumper (the loader is js/preview-loader.js) */
 window.GROK_PREVIEW_DATA = {
   "about": "Ratita Preview Center data (see PREVIEW.md). Builders edit this file: 'items' feed the posters + the Scheduled Additions board, 'previews' feed the Time Jumper. Live GitHub issue labels override 'stage' when the arcade is online, except that an item marked 'shipped' here stays shipped (issues are sometimes left open after release). Keep items newest first.",
-  "updated": "2026-11-20",
+  "updated": "2026-12-21",
   "items": [
+    {
+      "key": "bothub",
+      "game": "arcade",
+      "name": "Bothub (live)",
+      "size": "New Game",
+      "what": "SHIPPED! Bothub, David's bot lounge and personal OS on the Turbo engine: hang out and chat with the bot crew (including Helper Bot), David's Personal OS Tower, the Tesla News Wall, Game Corner cabinets with the bonus game Key Courier, the Prize Shop, and the Bothub Cinema run by Interest Bot with real posters of kid-friendly movies and shows. Now live in the arcade (MORE GAMES wall) with bonus cabinet #53 Key Courier on the Bonus Zone wall.",
+      "stage": "shipped",
+      "when": "Live Now",
+      "liveUrl": "https://lizethbran13-cmyk.github.io/grok-arcade/bothub/",
+      "betaArchiveUrl": "archive/bothub-beta/",
+      "shippedAt": "2026-12-22T07:55:00Z"
+    },
     {
       "key": "np-village-remake",
       "game": "northpole",
@@ -992,6 +1004,18 @@ window.GROK_PREVIEW_DATA = {
   ],
   "previewsHelp": "Playable work-in-progress snapshots for the Time Jumper. Only add one when it REALLY works. Make it with: node tools/make-preview.js <source-dir> <id> (see PREVIEW.md). Fields: id, game, issue, name, url (previews/<id>/ on this site), playable:true, built (date), notes.",
   "archive": [
+    {
+      "id": "bothub",
+      "game": "arcade",
+      "name": "Bothub",
+      "label": "Final Beta (Time Jumper)",
+      "url": "archive/bothub-beta/",
+      "built": "2026-12-16",
+      "archived": "2026-12-21",
+      "notes": "Preview v2: Bothub Cinema run by Interest Bot, Helper Bot joins the crew, prize shop, denser lounge, polish. Waiting on David's greenlight",
+      "playable": true,
+      "stage": "shipped"
+    },
     {
       "id": "np-village-remake",
       "game": "northpole",

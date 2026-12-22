@@ -1045,6 +1045,21 @@
         g.font = font(14); g.fillStyle = '#7c2d12'; g.fillText('HARVEST FEAST', w / 2, 22);
         break;
       }
+      case 'bothub': {
+        var gbh = g.createLinearGradient(0, 0, 0, h); gbh.addColorStop(0, '#2e1065'); gbh.addColorStop(1, '#0e7490'); g.fillStyle = gbh; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#f8fafc'; for (i = 0; i < 3; i++) { var bx3 = w * (0.25 + i * 0.25); g.beginPath(); g.arc(bx3, h * 0.58 + Math.sin(t * 2 + i) * 3, 11, 0, 7); g.fill(); g.fillStyle = '#22d3ee'; g.fillRect(bx3 - 6, h * 0.57 + Math.sin(t * 2 + i) * 3 - 2, 4, 4); g.fillRect(bx3 + 2, h * 0.57 + Math.sin(t * 2 + i) * 3 - 2, 4, 4); g.fillStyle = '#f8fafc'; }
+        g.fillStyle = '#7c2d12'; g.fillRect(w * 0.08, h * 0.78, w * 0.84, 8);
+        g.font = '20px sans-serif'; g.textAlign = 'center'; g.fillText('\uD83C\uDF7F', w * 0.15, h * 0.34); g.fillText('\uD83C\uDFAC', w * 0.85, h * 0.34);
+        g.font = font(15); g.fillStyle = '#fde047'; g.fillText('BOTHUB', w / 2, 22);
+        break;
+      }
+      case 'keycourier': {
+        var gkc = g.createLinearGradient(0, 0, 0, h); gkc.addColorStop(0, '#831843'); gkc.addColorStop(1, '#1e1b4b'); g.fillStyle = gkc; g.fillRect(0, 0, w, h);
+        g.font = '20px sans-serif'; g.textAlign = 'center'; for (i = 0; i < 3; i++) g.fillText(['\uD83D\uDD11', '\uD83D\uDC1B', '\u26A1'][i], w * (0.2 + i * 0.3), 50 + ((t * 40 + i * 53) % (h - 90)));
+        g.fillStyle = '#e2e8f0'; g.fillRect(w * (0.5 + 0.3 * Math.sin(t * 1.6)) - 16, h - 32, 32, 16);
+        g.font = font(15); g.fillStyle = '#fde047'; g.fillText('KEY COURIER', w / 2, 22);
+        break;
+      }
       case 'snowday': {
         var gsd = g.createLinearGradient(0, 0, 0, h); gsd.addColorStop(0, '#7dd3fc'); gsd.addColorStop(1, '#f0f9ff'); g.fillStyle = gsd; g.fillRect(0, 0, w, h);
         g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w * 0.55, h * 0.36); g.lineTo(w, h * 0.58); g.lineTo(w, h); g.lineTo(0, h); g.fill();

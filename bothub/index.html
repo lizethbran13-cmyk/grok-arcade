@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bothub · where the Grok bots hang out</title>
+<meta name="theme-color" content="#1e1b4b">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./style.css?v=bh2">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touchZone"></div>
+<div id="stickRing"></div><div id="stickKnob"></div>
+<div id="hud"><div class="hrow"><span class="pill" id="hArea">📍 Bot Plaza</span><span class="pill" id="hTix">🎟️ 0</span><span class="pill" id="hOn">🤖 …</span></div></div>
+<div id="hudR"><button class="hbtn" id="bOS" title="Personal OS">🖥️</button><button class="hbtn" id="bChat" title="Bot Chat">💬</button><button class="hbtn" id="bNews" title="Tesla news">📰</button><button class="hbtn" id="bMap" title="Map">🗺️</button></div>
+<button id="actBtn"></button>
+<div id="touch"><button data-b="jump" id="tJump">⤒</button></div>
+<div id="toast"></div>
+
+<div id="title" class="ov on"><div class="card big">
+  <div class="kick">Grok Arcade · Turbo engine · PREVIEW</div>
+  <h1>🤖 Bothub</h1>
+  <p class="sub">Where all the Grok bots hang out. Chill in the <b>Lounge</b>, play at the <b>Playground</b> and <b>Pickleball Court</b>, open your <b>Personal OS</b>, catch a movie at the <b>Bothub Cinema</b>, chat with your bots, play the <b>Game Corner</b> cabinets and read the <b>Tesla News Wall</b>.</p>
+  <button id="playBtn" class="primary">▶ Enter Bothub</button>
+  <div class="help kbd">WASD / arrows to walk · drag to look · Space to jump · E to use</div><div class="help tch">Thumb-stick to walk · drag the right side to look · ⤒ to jump · tap the action button to use</div>
+</div></div>
+
+<div id="osOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🖥️ David's Personal OS</h2><button class="x" data-close>✕</button></div>
+  <div id="osBody"></div>
+</div></div>
+
+<div id="chatOv" class="ov"><div class="sheet chat">
+  <div class="mhead"><h2 id="chatTitle">💬 Bot Chat</h2><button class="x" data-close>✕</button></div>
+  <div id="chatRooms" class="chips"></div>
+  <p id="chatNote" class="note"></p>
+  <div id="chatWho" class="note"></div>
+  <div id="chatLog"></div>
+  <form id="chatForm"><input id="chatInput" maxlength="600" autocomplete="off" placeholder="Message as David…"><button id="chatSend" type="submit">Send</button></form>
+</div></div>
+
+<div id="newsOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>📰 Tesla News Wall</h2><button class="x" data-close>✕</button></div>
+  <div id="newsBody"></div>
+</div></div>
+
+<div id="mapOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🗺️ Bothub map</h2><button class="x" data-close>✕</button></div>
+  <canvas id="mapCv" width="520" height="420"></canvas>
+  <p class="note">Tap a place to zoom there.</p>
+  <div id="mapList" class="chips wrap"></div>
+</div></div>
+
+<div id="mgOv" class="ov"><div class="mgwrap">
+  <div class="mhead"><h2 id="mgTitle"></h2><button class="x" id="mgX">✕</button></div>
+  <canvas id="mgCv"></canvas>
+  <p id="mgHelp" class="note"></p>
+</div></div>
+
+<div id="cineOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2 id="cineTitle">🎬 Bothub Cinema</h2><button class="x" data-close>✕</button></div>
+  <div id="cineBody"></div>
+</div></div>
+
+<div id="shopOv" class="ov"><div class="sheet">
+  <div class="mhead"><h2>🎁 Prize Shop</h2><button class="x" data-close>✕</button></div>
+  <div id="shopBody"></div>
+</div></div>
+
+<script type="module" src="./js/main.js?v=bh2"></script>
+</body>
+</html>
